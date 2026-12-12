@@ -28,6 +28,7 @@ EVENT_KIND_LABELS = {
     "progress": "Развитие",
     "promo": "Промо",
     "purchase": "Закупка",
+    "price": "Цена",
     "system": "Система",
     "weight": "Модель",
 }
