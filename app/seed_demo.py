@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import sqlite3
-import zlib
 from pathlib import Path
 
 from app.db import (
@@ -15,6 +14,7 @@ from app.db import (
     init_db,
     resolve_db_path,
 )
+from app.domain.demand import daily_noise
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
 DEMO_SEED_VERSION = "2"
@@ -231,12 +231,6 @@ def _insert_event(
     )
 
 
-def _daily_noise(sku: str, day: int) -> float:
-    """Deterministic noise from a stable SKU, independent of surrogate IDs."""
-    checksum = zlib.crc32(f"{sku}:{day}".encode())
-    return 0.92 + 0.03 * (checksum % 5)
-
-
 def _build_prologue(conn: sqlite3.Connection) -> None:
     store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")
     if store is None:
@@ -377,7 +371,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             price_factor = (effective_price / int(row["ref_price"])) ** (
                 -float(row["elasticity"])
             )
-            noise = _daily_noise(str(row["sku"]), day)
+            noise = daily_noise(str(row["sku"]), day)
             demand = max(
                 0,
                 round(
