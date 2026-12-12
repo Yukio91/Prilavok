@@ -22,7 +22,7 @@
 | T05 | `seed.sql` + демо-сид трёх сыгранных дней | P0 | done | `feat/T05-demo-seed` |
 | T06 | `domain/demand.py`: факторы, прогноз, шум, тесты | P0 | done | `feat/T06-demand` |
 | T07 | `domain/adaptation.py`: EMA α=0.15, причины, история, тесты | P0 | done | `feat/T07-adaptation` |
-| T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | doing | `feat/T08-simulation` |
+| T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | review | `feat/T08-simulation` |
 | T09 | Автозаказ и автопромо по правилам, тесты | P0 | todo | — |
 | T10 | Прогрессия: магазин, вторая точка, ассортимент, тесты | P0 | todo | — |
 
