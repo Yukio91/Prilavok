@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import __version__
 from app.db import init_db, resolve_db_path
+from app.seed_demo import ensure_demo_seed
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -22,6 +23,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.db_path = init_db(resolved_db_path)
+        ensure_demo_seed(resolved_db_path)
         yield
 
     application = FastAPI(
