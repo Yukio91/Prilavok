@@ -1,0 +1,91 @@
+"""SQLite connection, schema bootstrap, and small query helpers."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from app.config import DEFAULT_DB_PATH
+
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+
+
+def resolve_db_path(db_path: str | Path | None = None) -> Path:
+    """Resolve an explicit path, the APP_DB_PATH env var, or the default."""
+    if db_path is not None:
+        return Path(db_path).expanduser().resolve()
+
+    env_path = os.getenv("APP_DB_PATH")
+    if env_path:
+        return Path(env_path).expanduser().resolve()
+
+    return DEFAULT_DB_PATH.resolve()
+
+
+def connect(db_path: str | Path) -> sqlite3.Connection:
+    """Open a configured SQLite connection and create its parent directory."""
+    path = Path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    conn = sqlite3.connect(path, timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    return conn
+
+
+@contextmanager
+def connection(db_path: str | Path) -> Iterator[sqlite3.Connection]:
+    """Yield a connection, committing on success and rolling back on error."""
+    conn = connect(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(db_path: str | Path | None = None) -> Path:
+    """Create the database if needed and apply the idempotent schema."""
+    path = resolve_db_path(db_path)
+    schema = SCHEMA_PATH.read_text(encoding="utf-8")
+
+    with connection(path) as conn:
+        conn.executescript(schema)
+
+    return path
+
+
+def fetch_one(
+    conn: sqlite3.Connection,
+    sql: str,
+    params: Sequence[Any] = (),
+) -> sqlite3.Row | None:
+    """Return the first row for a query, if any."""
+    return conn.execute(sql, params).fetchone()
+
+
+def fetch_all(
+    conn: sqlite3.Connection,
+    sql: str,
+    params: Sequence[Any] = (),
+) -> list[sqlite3.Row]:
+    """Return all rows for a query."""
+    return conn.execute(sql, params).fetchall()
+
+
+def execute(
+    conn: sqlite3.Connection,
+    sql: str,
+    params: Sequence[Any] = (),
+) -> sqlite3.Cursor:
+    """Execute a statement on an existing connection."""
+    return conn.execute(sql, params)

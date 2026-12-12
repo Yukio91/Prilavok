@@ -1,5 +1,7 @@
 """Prilavok web application entry point."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -8,17 +10,26 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app import __version__
+from app.db import init_db, resolve_db_path
 
 BASE_DIR = Path(__file__).resolve().parent
 
 
-def create_app() -> FastAPI:
+def create_app(db_path: str | Path | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
+    resolved_db_path = resolve_db_path(db_path)
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.db_path = init_db(resolved_db_path)
+        yield
+
     application = FastAPI(
         title="Prilavok",
         description="От ларька до торговой сети",
         docs_url=None,
         redoc_url=None,
+        lifespan=lifespan,
     )
     application.mount(
         "/static",
