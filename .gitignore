@@ -6,8 +6,8 @@ __pycache__/
 .mypy_cache/
 .coverage
 htmlcov/
-data/*.db
-data/*.db-*
+*.db
+*.db-*
 *.sqlite3
 .env
 .env.*

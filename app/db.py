@@ -59,9 +59,31 @@ def init_db(db_path: str | Path | None = None) -> Path:
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
 
     with connection(path) as conn:
-        conn.executescript(schema)
+        execute_script(conn, schema)
 
     return path
+
+
+def execute_script(conn: sqlite3.Connection, script: str) -> None:
+    """Execute a SQL script inside the current transaction.
+
+    ``executescript`` commits any pending transaction first, which makes a
+    multi-step seed non-atomic. This helper runs complete statements through
+    ``execute`` so callers keep control over commit and rollback. Statements
+    may share a line; splitting happens at complete semicolons.
+    """
+    buffer = ""
+    for char in script:
+        buffer += char
+        if char == ";" and sqlite3.complete_statement(buffer):
+            statement = buffer.strip()
+            if statement:
+                conn.execute(statement)
+            buffer = ""
+
+    remainder = buffer.strip()
+    if remainder:
+        conn.execute(remainder)
 
 
 def fetch_one(
