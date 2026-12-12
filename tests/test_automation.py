@@ -165,6 +165,52 @@ def test_plan_promos_skips_products_without_demand() -> None:
     )
 
 
+def test_auto_promo_is_ignored_for_the_next_order_target() -> None:
+    """A promo applied by automation must not inflate a repeated order."""
+    first = plan_automation(
+        [listing(stock_qty=0)],
+        season_factor=1.0,
+        order_enabled=True,
+        target_days=4.0,
+        budget=10_000,
+        promo_enabled=True,
+        promo_discount=15,
+        promo_trigger_days=3.0,
+    )
+    assert first.orders[0].qty == 40
+    assert first.promos[0].new_discount == 15
+
+    after_promo = listing(
+        stock_qty=40,
+        promo_discount=15,
+        promo_source="auto",
+    )
+    second = plan_automation(
+        [after_promo],
+        season_factor=1.0,
+        order_enabled=True,
+        target_days=4.0,
+        budget=10_000,
+        promo_enabled=True,
+        promo_discount=15,
+        promo_trigger_days=3.0,
+    )
+
+    assert second.orders == ()
+    assert second.promos == ()
+
+
+def test_manual_promo_still_affects_the_order_target() -> None:
+    plans = plan_orders(
+        [listing(stock_qty=0, promo_discount=15, promo_source="manual")],
+        season_factor=1.0,
+        target_days=2.0,
+        budget=10_000,
+    )
+
+    assert plans[0].forecast_units > 10
+
+
 def test_plan_automation_orders_low_stock_and_promotes_overstock() -> None:
     low = listing(product_id=1, name="Хлеб", stock_qty=0)
     over = listing(product_id=2, name="Салфетки", stock_qty=40)

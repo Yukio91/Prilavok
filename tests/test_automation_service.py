@@ -390,6 +390,192 @@ def test_second_automation_run_is_idempotent(demo_db: Path) -> None:
     assert promo_events is not None and promo_events["n"] == 1
 
 
+def test_auto_promo_does_not_trigger_a_second_order(demo_db: Path) -> None:
+    only_products(demo_db, "BREAD")
+    set_stock(demo_db, "BREAD", 0)
+    enable_order(demo_db, target_days=4.0)
+    enable_promo(demo_db, discount=10, trigger_days=3.0)
+    bread_id = product_id(demo_db, "BREAD")
+
+    first = run_automation(demo_db)
+    second = run_automation(demo_db)
+
+    assert len(first.orders) == 1
+    assert len(first.promos) == 1
+    assert first.promos[0].product_id == bread_id
+    assert second.orders == ()
+    assert second.promos == ()
+    assert second.skipped_orders == ()
+
+    with connection(demo_db) as conn:
+        purchases = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n FROM purchases WHERE day = 4 "
+            "AND product_id = ? AND source = 'auto'",
+            (bread_id,),
+        )
+        listing = fetch_one(
+            conn,
+            "SELECT promo_discount, promo_source FROM listings WHERE product_id = ?",
+            (bread_id,),
+        )
+
+    assert purchases is not None and purchases["n"] == 1
+    assert listing is not None
+    assert (listing["promo_discount"], listing["promo_source"]) == (10, "auto")
+
+
+def test_repeated_budget_blocked_run_does_not_duplicate_event(
+    demo_db: Path,
+) -> None:
+    only_products(demo_db, "BREAD")
+    set_stock(demo_db, "BREAD", 0)
+    enable_order(demo_db)
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE game SET cash = 100 WHERE id = 1")
+        conn.execute(
+            "UPDATE days SET start_cash = 100, purchases_cost = 0 WHERE day = 4",
+        )
+
+    first = run_automation(demo_db)
+    second = run_automation(demo_db)
+
+    assert first.orders == ()
+    assert first.skipped_orders
+    assert second.orders == ()
+    assert second.skipped_orders
+    with connection(demo_db) as conn:
+        budget_events = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n FROM events WHERE day = 4 AND kind = 'system' "
+            "AND title = 'Автозаказ ограничен бюджетом'",
+        )
+        purchases = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n FROM purchases WHERE day = 4",
+        )
+
+    assert budget_events is not None and budget_events["n"] == 1
+    assert purchases is not None and purchases["n"] == 0
+
+
+def test_free_order_updates_purchases_cost_and_is_idempotent(
+    demo_db: Path,
+) -> None:
+    only_products(demo_db, "BREAD")
+    set_stock(demo_db, "BREAD", 0)
+    enable_order(demo_db)
+    bread_id = product_id(demo_db, "BREAD")
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE products SET cost = 0 WHERE id = ?", (bread_id,))
+        conn.execute("UPDATE days SET purchases_cost = 999 WHERE day = 4")
+
+    result = run_automation(demo_db)
+    second = run_automation(demo_db)
+
+    assert result.orders_total == 0
+    assert len(result.orders) == 1
+    assert result.orders[0].total_cost == 0
+    assert result.cash_after == result.cash_before
+    assert second.orders == ()
+
+    with connection(demo_db) as conn:
+        purchase = fetch_one(
+            conn,
+            "SELECT qty, total_cost FROM purchases WHERE day = 4 "
+            "AND product_id = ? AND source = 'auto'",
+            (bread_id,),
+        )
+        day = fetch_one(conn, "SELECT purchases_cost FROM days WHERE day = 4")
+        game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
+        listing = fetch_one(
+            conn,
+            "SELECT stock_qty FROM listings WHERE product_id = ?",
+            (bread_id,),
+        )
+        purchases = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n FROM purchases WHERE day = 4 "
+            "AND product_id = ? AND source = 'auto'",
+            (bread_id,),
+        )
+
+    assert purchase is not None
+    assert purchase["qty"] > 0
+    assert purchase["total_cost"] == 0
+    assert day is not None and day["purchases_cost"] == 0
+    assert game is not None and game["cash"] == result.cash_before
+    assert listing is not None and listing["stock_qty"] == result.orders[0].qty
+    assert purchases is not None and purchases["n"] == 1
+
+
+def test_shared_rent_and_budget_cover_all_active_stores(demo_db: Path) -> None:
+    only_products(demo_db, "BREAD")
+    bread_id = product_id(demo_db, "BREAD")
+    with connection(demo_db) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO stores
+                (name, kind, traffic, rent_per_day, opened_day)
+            VALUES ('Вторая точка', 'point', 1.0, 100, 1)
+            """
+        )
+        second_store_id = int(cursor.lastrowid)
+        conn.execute(
+            """
+            INSERT INTO listings
+                (store_id, product_id, price, promo_discount, promo_source,
+                 stock_qty)
+            VALUES (?, ?, 42, 0, NULL, 0)
+            """,
+            (second_store_id, bread_id),
+        )
+        conn.execute(
+            "UPDATE listings SET stock_qty = 0 WHERE product_id = ?",
+            (bread_id,),
+        )
+        conn.execute(
+            "UPDATE game SET cash = 500, auto_order_enabled = 1, "
+            "auto_order_target_days = 2.0 WHERE id = 1",
+        )
+        conn.execute(
+            "UPDATE days SET start_cash = 500, purchases_cost = 0 WHERE day = 4",
+        )
+
+    result = run_automation(demo_db)
+
+    assert result.rent == 250
+    assert result.budget == 250
+    assert len(result.orders) == 1
+    assert result.orders[0].store_id == 1
+    assert result.orders_total == 224
+    skipped_by_store = {item.store_id: item for item in result.skipped_orders}
+    assert skipped_by_store[1].needed_qty == (
+        result.orders[0].target_units - result.orders[0].qty
+    )
+    assert skipped_by_store[second_store_id].needed_qty == 42
+
+    with connection(demo_db) as conn:
+        game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
+        day = fetch_one(conn, "SELECT purchases_cost FROM days WHERE day = 4")
+        purchases = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n, SUM(total_cost) AS total FROM purchases "
+            "WHERE day = 4",
+        )
+
+    assert game is not None and game["cash"] == 276
+    assert day is not None and day["purchases_cost"] == 224
+    assert purchases is not None
+    assert purchases["n"] == 1
+    assert purchases["total"] == 224
+
+    report = close_day(demo_db)
+    assert report.rent == 250
+    assert report.purchases_cost == 224
+    assert len(report.lines) == 2
+
+
 def test_disabled_automation_is_a_noop(demo_db: Path) -> None:
     before = snapshot(demo_db)
 

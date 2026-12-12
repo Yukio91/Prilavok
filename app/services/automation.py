@@ -154,7 +154,7 @@ def run_automation(db_path: str | Path | None = None) -> AutomationResult:
             target_days=float(game["auto_order_target_days"]),
             store_names={int(store["id"]): str(store["name"]) for store in stores},
         )
-        if plan.total_cost:
+        if order_results:
             _write_order_money(conn, day, plan.total_cost)
 
         promo_results = _apply_promos(
@@ -232,6 +232,7 @@ def _load_listings(conn: sqlite3.Connection) -> list[AutomationListing]:
             l.product_id,
             l.price,
             l.promo_discount,
+            l.promo_source,
             l.stock_qty,
             p.sku,
             p.name,
@@ -280,6 +281,9 @@ def _load_listings(conn: sqlite3.Connection) -> list[AutomationListing]:
             unit=str(row["unit"]),
             price=int(row["price"]),
             promo_discount=int(row["promo_discount"]),
+            promo_source=(
+                str(row["promo_source"]) if row["promo_source"] is not None else None
+            ),
             stock_qty=int(row["stock_qty"]),
             cost=int(row["cost"]),
             ref_price=int(row["ref_price"]),
@@ -412,6 +416,15 @@ def _apply_orders(
 
     limited = [item for item in skipped if item.needed_qty > 0]
     if limited:
+        existing = fetch_one(
+            conn,
+            "SELECT id FROM events WHERE day = ? AND kind = 'system' "
+            "AND title = 'Автозаказ ограничен бюджетом'",
+            (day,),
+        )
+        if existing is not None:
+            return orders, skipped
+
         parts = ", ".join(
             f"{item.name} — нужно ещё {item.needed_qty} {item.unit}"
             for item in limited

@@ -36,6 +36,7 @@ class AutomationListing:
     elasticity: float
     traffic: float
     weights: Mapping[str, float]
+    promo_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -100,14 +101,24 @@ def planning_forecast(
     listing: AutomationListing,
     *,
     season_factor: float,
+    ignore_auto_promo: bool = False,
 ) -> int:
     """Forecast daily demand as if the shelf were never empty.
 
     The morning rules must not under-order a product merely because its
     current stock is low. The availability factor is therefore disabled by
     using a sentinel stock far above any realistic demand.
+
+    When ``ignore_auto_promo`` is true, a promo previously applied by this
+    same automation is treated as absent. This keeps a repeated morning run
+    from raising the order target just because the first run discounted an
+    overstocked shelf. Manual promos are always included.
     """
-    effective_price = apply_discount(listing.price, listing.promo_discount)
+    promo_discount = listing.promo_discount
+    if ignore_auto_promo and listing.promo_source == "auto":
+        promo_discount = 0
+
+    effective_price = apply_discount(listing.price, promo_discount)
     breakdown = demand_breakdown(
         base_demand=listing.base_demand,
         traffic=listing.traffic,
@@ -115,7 +126,7 @@ def planning_forecast(
         ref_price=listing.ref_price,
         elasticity=listing.elasticity,
         season_factor=season_multiplier(season_factor),
-        promo_discount=listing.promo_discount,
+        promo_discount=promo_discount,
         stock_qty=UNLIMITED_STOCK,
         weights=listing.weights,
     )
@@ -142,7 +153,11 @@ def plan_orders(
     for listing in listings:
         stock_before = _whole(listing.stock_qty, "stock")
         unit_cost = _whole(listing.cost, "cost")
-        forecast = planning_forecast(listing, season_factor=season_factor)
+        forecast = planning_forecast(
+            listing,
+            season_factor=season_factor,
+            ignore_auto_promo=True,
+        )
         raw_target = forecast * days
         if not math.isfinite(raw_target):
             raise ValueError("target units are out of range")

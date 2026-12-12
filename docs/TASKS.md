@@ -23,7 +23,7 @@
 | T06 | `domain/demand.py`: факторы, прогноз, шум, тесты | P0 | done | `feat/T06-demand` |
 | T07 | `domain/adaptation.py`: EMA α=0.15, причины, история, тесты | P0 | done | `feat/T07-adaptation` |
 | T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | done | `feat/T08-simulation` |
-| T09 | Автозаказ и автопромо по правилам, тесты | P0 | review | `feat/T09-automation` |
+| T09 | Автозаказ и автопромо по правилам, тесты | P0 | doing | `feat/T09-automation` |
 | T10 | Прогрессия: магазин, вторая точка, ассортимент, тесты | P0 | todo | — |
 
 ## M2 — Интерфейс
