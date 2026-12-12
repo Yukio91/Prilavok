@@ -16,7 +16,7 @@
 
 | ID | Задача | P | Статус | Ветка |
 |---|---|---|---|---|
-| T04 | `schema.sql`, `db.py`, транзакции, bootstrap, `meta` | P0 | todo | — |
+| T04 | `schema.sql`, `db.py`, транзакции, bootstrap, `meta` | P0 | done | `feat/T04-db-schema` |
 | T05 | `seed.sql` + демо-сид трёх сыгранных дней | P0 | todo | — |
 | T06 | `domain/demand.py`: факторы, прогноз, шум, тесты | P0 | todo | — |
 | T07 | `domain/adaptation.py`: EMA α=0.15, причины, история, тесты | P0 | todo | — |
