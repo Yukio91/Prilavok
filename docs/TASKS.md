@@ -24,7 +24,7 @@
 | T07 | `domain/adaptation.py`: EMA α=0.15, причины, история, тесты | P0 | done | `feat/T07-adaptation` |
 | T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | done | `feat/T08-simulation` |
 | T09 | Автозаказ и автопромо по правилам, тесты | P0 | done | `feat/T09-automation` |
-| T10 | Прогрессия: магазин, вторая точка, ассортимент, тесты | P0 | doing | `feat/T10-progression` |
+| T10 | Прогрессия: магазин, вторая точка, ассортимент, тесты | P0 | review | `feat/T10-progression` |
 
 ## M2 — Интерфейс
 

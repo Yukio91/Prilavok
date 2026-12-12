@@ -19,3 +19,4 @@
 | T07 | feat/T07-adaptation | 3c50002 | ses_d95c7a301ffePqoD5dUOkvAgEH | approved | APPROVE | 2026-12-12 |
 | T08 | feat/T08-simulation | 860426d | ses_d95813603ffetdYPa3PaSy4Hua | approved | APPROVE | 2026-12-12 |
 | T09 | feat/T09-automation | 5e64413 | ses_d953e610fffeB2QnmkZ07KlZv0 | approved | APPROVE | 2026-12-12 |
+| T10 | feat/T10-progression | 832ac1f | ses_d9522eb50ffekkq0WZGdo2hupc | pending | — | 2026-12-12 |
