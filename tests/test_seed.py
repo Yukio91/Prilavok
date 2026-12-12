@@ -254,14 +254,24 @@ def test_failed_seed_rolls_back_completely(
         assert fetch_one(conn, "SELECT * FROM stores") is None
         counts = {
             table: fetch_one(conn, f"SELECT COUNT(*) AS n FROM {table}")["n"]
-            for table in ("products", "listings", "days", "purchases", "sales")
+            for table in (
+                "products",
+                "listings",
+                "weights",
+                "days",
+                "purchases",
+                "sales",
+                "events",
+            )
         }
         assert counts == {
             "products": 0,
             "listings": 0,
+            "weights": 0,
             "days": 0,
             "purchases": 0,
             "sales": 0,
+            "events": 0,
         }
         assert fetch_one(conn, "SELECT * FROM meta WHERE key = 'demo_seed'") is None
 
@@ -349,6 +359,29 @@ def test_seed_version_change_rebuilds_demo(tmp_path: Path) -> None:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
 
     assert game is not None and game["cash"] == 19_904
+
+
+def test_evening_state_without_open_day_is_preserved(tmp_path: Path) -> None:
+    db_path = tmp_path / "seed.db"
+    ensure_demo_seed(db_path)
+
+    with connection(db_path) as conn:
+        conn.execute("UPDATE days SET status = 'closed' WHERE day = 4")
+        conn.execute(
+            "UPDATE game SET phase = 'evening', cash = 20000 WHERE id = 1"
+        )
+
+    assert ensure_demo_seed(db_path) is False
+
+    with connection(db_path) as conn:
+        game = fetch_one(conn, "SELECT phase, cash FROM game WHERE id = 1")
+        day_four = fetch_one(conn, "SELECT status FROM days WHERE day = 4")
+        sales = fetch_one(conn, "SELECT COUNT(*) AS n FROM sales")
+
+    assert game is not None
+    assert dict(game) == {"phase": "evening", "cash": 20_000}
+    assert day_four is not None and day_four["status"] == "closed"
+    assert sales is not None and sales["n"] == 24
 
 
 def test_app_startup_seeds_demo(tmp_path: Path) -> None:

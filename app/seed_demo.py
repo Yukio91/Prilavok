@@ -86,6 +86,7 @@ def _is_demo_complete(conn: sqlite3.Connection) -> bool:
     listings = _count(conn, "SELECT COUNT(*) AS n FROM listings")
     weights = _count(conn, "SELECT COUNT(*) AS n FROM weights")
     days = _count(conn, "SELECT COUNT(*) AS n FROM days")
+    last_day = _count(conn, "SELECT COALESCE(MAX(day), 0) AS n FROM days")
     open_days = _count(conn, "SELECT COUNT(*) AS n FROM days WHERE status = 'open'")
     closed_days = _count(conn, "SELECT COUNT(*) AS n FROM days WHERE status = 'closed'")
     sales = _count(conn, "SELECT COUNT(*) AS n FROM sales")
@@ -98,7 +99,8 @@ def _is_demo_complete(conn: sqlite3.Connection) -> bool:
         and listings >= products
         and weights == products * len(FACTORS)
         and days >= 4
-        and open_days == 1
+        and last_day == days
+        and open_days <= 1
         and closed_days >= 3
         and sales > 0
         and purchases > 0
@@ -316,7 +318,8 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
                             title="Кофе не привезли",
                             detail=(
                                 "Поставщик пропустил утреннюю доставку. "
-                                "Полка пустая, спрос уходит в упущенные продажи."
+                                "Запас почти закончился, спрос уходит "
+                                "в упущенные продажи."
                             ),
                         )
                     continue

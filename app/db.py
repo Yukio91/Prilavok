@@ -69,12 +69,13 @@ def execute_script(conn: sqlite3.Connection, script: str) -> None:
 
     ``executescript`` commits any pending transaction first, which makes a
     multi-step seed non-atomic. This helper runs complete statements through
-    ``execute`` so callers keep control over commit and rollback.
+    ``execute`` so callers keep control over commit and rollback. Statements
+    may share a line; splitting happens at complete semicolons.
     """
     buffer = ""
-    for line in script.splitlines(keepends=True):
-        buffer += line
-        if sqlite3.complete_statement(buffer):
+    for char in script:
+        buffer += char
+        if char == ";" and sqlite3.complete_statement(buffer):
             statement = buffer.strip()
             if statement:
                 conn.execute(statement)
