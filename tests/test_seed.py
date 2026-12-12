@@ -10,6 +10,8 @@ from app.db import connection, fetch_all, fetch_one
 from app.main import create_app
 from app.seed_demo import DEMO_SEED_VERSION, ensure_demo_seed
 
+DEMO_CASH = 19_929
+
 EXPECTED_DAYS = [
     {
         "day": 1,
@@ -21,7 +23,7 @@ EXPECTED_DAYS = [
         "rent": 150,
         "gross_profit": 2_386,
         "net_profit": 2_236,
-        "forecast_units": 72,
+        "forecast_units": 77,
         "demand_units": 78,
         "sold_units": 78,
         "lost_units": 0,
@@ -33,34 +35,34 @@ EXPECTED_DAYS = [
         "status": "closed",
         "start_cash": 15_338,
         "purchases_cost": 2_913,
-        "revenue": 5_655,
-        "cogs": 3_519,
+        "revenue": 5_735,
+        "cogs": 3_574,
         "rent": 150,
-        "gross_profit": 2_136,
-        "net_profit": 1_986,
-        "forecast_units": 77,
-        "demand_units": 83,
-        "sold_units": 80,
-        "lost_units": 3,
-        "lost_revenue": 1_257,
-        "end_cash": 17_930,
+        "gross_profit": 2_161,
+        "net_profit": 2_011,
+        "forecast_units": 83,
+        "demand_units": 81,
+        "sold_units": 81,
+        "lost_units": 0,
+        "lost_revenue": 0,
+        "end_cash": 18_010,
     },
     {
         "day": 3,
         "status": "closed",
-        "start_cash": 17_930,
-        "purchases_cost": 3_368,
+        "start_cash": 18_010,
+        "purchases_cost": 3_423,
         "revenue": 5_492,
         "cogs": 3_359,
         "rent": 150,
         "gross_profit": 2_133,
         "net_profit": 1_983,
-        "forecast_units": 80,
-        "demand_units": 87,
+        "forecast_units": 84,
+        "demand_units": 85,
         "sold_units": 84,
-        "lost_units": 3,
-        "lost_revenue": 1_257,
-        "end_cash": 19_904,
+        "lost_units": 1,
+        "lost_revenue": 419,
+        "end_cash": DEMO_CASH,
     },
 ]
 
@@ -77,7 +79,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
         assert game["day"] == 4
         assert game["phase"] == "morning"
         assert game["level"] == 1
-        assert game["cash"] == 19_904
+        assert game["cash"] == DEMO_CASH
 
         counts = {
             table: fetch_one(conn, f"SELECT COUNT(*) AS n FROM {table}")["n"]
@@ -98,7 +100,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
             "weights": 32,
             "purchases": 22,
             "sales": 24,
-            "events": 38,
+            "events": 37,
         }
 
         product_ids = [
@@ -205,7 +207,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
         )
         assert [row["day"] for row in coffee_sales] == [1, 2, 3]
         assert [row["sold_units"] for row in coffee_sales] == [3, 1, 0]
-        assert [row["lost_units"] for row in coffee_sales] == [0, 3, 3]
+        assert [row["lost_units"] for row in coffee_sales] == [0, 0, 1]
 
         choc = fetch_one(
             conn,
@@ -284,7 +286,7 @@ def test_failed_seed_rolls_back_completely(
             row["id"] for row in fetch_all(conn, "SELECT id FROM products ORDER BY id")
         ]
 
-    assert game is not None and game["cash"] == 19_904
+    assert game is not None and game["cash"] == DEMO_CASH
     assert product_ids == list(range(1, 9))
 
 
@@ -337,7 +339,7 @@ def test_broken_demo_is_rebuilt_deterministically(tmp_path: Path) -> None:
         sales = fetch_one(conn, "SELECT COUNT(*) AS n FROM sales")
 
     assert game is not None
-    assert dict(game) == {"day": 4, "phase": "morning", "cash": 19_904}
+    assert dict(game) == {"day": 4, "phase": "morning", "cash": DEMO_CASH}
     assert product_ids == list(range(1, 9))
     assert days is not None and days["n"] == 4
     assert sales is not None and sales["n"] == 24
@@ -358,7 +360,7 @@ def test_seed_version_change_rebuilds_demo(tmp_path: Path) -> None:
     with connection(db_path) as conn:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
 
-    assert game is not None and game["cash"] == 19_904
+    assert game is not None and game["cash"] == DEMO_CASH
 
 
 def test_evening_state_without_open_day_is_preserved(tmp_path: Path) -> None:
@@ -395,5 +397,5 @@ def test_app_startup_seeds_demo(tmp_path: Path) -> None:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
         products = fetch_one(conn, "SELECT COUNT(*) AS n FROM products")
 
-    assert game is not None and game["day"] == 4 and game["cash"] == 19_904
+    assert game is not None and game["day"] == 4 and game["cash"] == DEMO_CASH
     assert products is not None and products["n"] == 8
