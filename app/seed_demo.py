@@ -4,11 +4,20 @@ from __future__ import annotations
 
 import math
 import sqlite3
+import zlib
 from pathlib import Path
 
-from app.db import connection, fetch_all, fetch_one, init_db, resolve_db_path
+from app.db import (
+    connection,
+    execute_script,
+    fetch_all,
+    fetch_one,
+    init_db,
+    resolve_db_path,
+)
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
+DEMO_SEED_VERSION = "2"
 
 DAY_PLAN = [
     (1, 0.90, "Понедельник, тихий старт"),
@@ -32,6 +41,7 @@ WEIGHT_PROFILES = {
 }
 
 START_CASH = 17_000
+COFFEE_STARTER_QTY = 4
 
 
 def ensure_demo_seed(db_path: str | Path | None = None) -> bool:
@@ -40,32 +50,77 @@ def ensure_demo_seed(db_path: str | Path | None = None) -> bool:
     init_db(path)
 
     with connection(path) as conn:
-        flag = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed'")
-        game = fetch_one(conn, "SELECT id FROM game WHERE id = 1")
-
-        if flag is not None and flag["value"] == "1" and game is not None:
+        if _is_demo_complete(conn):
             return False
 
-        if game is not None or flag is not None:
-            _clear_demo(conn)
-
+        _clear_demo(conn)
         seed_sql = SEED_SQL_PATH.read_text(encoding="utf-8")
-        conn.executescript(seed_sql)
+        execute_script(conn, seed_sql)
         _build_prologue(conn)
-        conn.execute(
-            "INSERT INTO meta (key, value) VALUES ('demo_seed', '1') "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-        )
-        conn.execute(
-            "INSERT INTO meta (key, value) VALUES ('demo_seed_version', '1') "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-        )
+        _set_meta(conn, "demo_seed", "1")
+        _set_meta(conn, "demo_seed_version", DEMO_SEED_VERSION)
 
     return True
 
 
+def _is_demo_complete(conn: sqlite3.Connection) -> bool:
+    """Check the seed flag, version, and structural invariants.
+
+    A played game keeps the flag and the current version, so startup never
+    wipes user progress. Missing structural data marks the demo as broken and
+    triggers a rebuild.
+    """
+    flag = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed'")
+    version = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed_version'")
+    if flag is None or flag["value"] != "1":
+        return False
+    if version is None or version["value"] != DEMO_SEED_VERSION:
+        return False
+
+    game = fetch_one(conn, "SELECT id FROM game WHERE id = 1")
+    if game is None:
+        return False
+
+    stores = _count(conn, "SELECT COUNT(*) AS n FROM stores")
+    products = _count(conn, "SELECT COUNT(*) AS n FROM products")
+    listings = _count(conn, "SELECT COUNT(*) AS n FROM listings")
+    weights = _count(conn, "SELECT COUNT(*) AS n FROM weights")
+    days = _count(conn, "SELECT COUNT(*) AS n FROM days")
+    open_days = _count(conn, "SELECT COUNT(*) AS n FROM days WHERE status = 'open'")
+    closed_days = _count(conn, "SELECT COUNT(*) AS n FROM days WHERE status = 'closed'")
+    sales = _count(conn, "SELECT COUNT(*) AS n FROM sales")
+    purchases = _count(conn, "SELECT COUNT(*) AS n FROM purchases")
+    events = _count(conn, "SELECT COUNT(*) AS n FROM events")
+
+    return (
+        stores >= 1
+        and products >= 8
+        and listings >= products
+        and weights == products * len(FACTORS)
+        and days >= 4
+        and open_days == 1
+        and closed_days >= 3
+        and sales > 0
+        and purchases > 0
+        and events > 0
+    )
+
+
+def _count(conn: sqlite3.Connection, sql: str) -> int:
+    row = fetch_one(conn, sql)
+    return 0 if row is None else int(row["n"])
+
+
+def _set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
 def _clear_demo(conn: sqlite3.Connection) -> None:
-    """Remove an incomplete or previous demo state."""
+    """Remove a broken or outdated demo state and reset surrogate IDs."""
     for table in (
         "events",
         "sales",
@@ -79,6 +134,10 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
     ):
         conn.execute(f"DELETE FROM {table}")
 
+    conn.execute(
+        "DELETE FROM sqlite_sequence WHERE name IN "
+        "('stores', 'products', 'listings', 'purchases', 'sales', 'events')"
+    )
     conn.execute("DELETE FROM meta WHERE key IN ('demo_seed', 'demo_seed_version')")
 
 
@@ -170,6 +229,12 @@ def _insert_event(
     )
 
 
+def _daily_noise(sku: str, day: int) -> float:
+    """Deterministic noise from a stable SKU, independent of surrogate IDs."""
+    checksum = zlib.crc32(f"{sku}:{day}".encode())
+    return 0.92 + 0.03 * (checksum % 5)
+
+
 def _build_prologue(conn: sqlite3.Connection) -> None:
     store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")
     if store is None:
@@ -200,7 +265,11 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
     starter_parts: list[str] = []
 
     for product in products:
-        qty = math.ceil(float(product["base_demand"]) * 2.0)
+        if product["sku"] == "COFFEE":
+            qty = COFFEE_STARTER_QTY
+        else:
+            qty = math.ceil(float(product["base_demand"]) * 2.0)
+
         starter_cost += _add_stock(
             conn,
             day=1,
@@ -229,9 +298,6 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         amount=-starter_cost,
     )
 
-    last_forecast: dict[int, int] = {}
-    last_demand: dict[int, int] = {}
-
     for day, season_factor, _label in DAY_PLAN[:3]:
         day_start_cash = cash
         purchases_cost = starter_cost if day == 1 else 0
@@ -240,12 +306,19 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             bought_parts: list[str] = []
             for row in _listing_rows(conn, store_id):
                 if row["sku"] == "COFFEE":
-                    stock = 1 if day == 2 else 0
-                    conn.execute(
-                        "UPDATE listings SET stock_qty = ? "
-                        "WHERE store_id = ? AND product_id = ?",
-                        (stock, store_id, row["product_id"]),
-                    )
+                    if day == 2:
+                        _insert_event(
+                            conn,
+                            day=day,
+                            store_id=store_id,
+                            product_id=int(row["product_id"]),
+                            kind="system",
+                            title="Кофе не привезли",
+                            detail=(
+                                "Поставщик пропустил утреннюю доставку. "
+                                "Полка пустая, спрос уходит в упущенные продажи."
+                            ),
+                        )
                     continue
 
                 target = math.ceil(float(row["base_demand"]) * season_factor * 2.0)
@@ -301,7 +374,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             price_factor = (effective_price / int(row["ref_price"])) ** (
                 -float(row["elasticity"])
             )
-            noise = 0.92 + 0.03 * ((int(row["product_id"]) * 3 + day * 5) % 5)
+            noise = _daily_noise(str(row["sku"]), day)
             demand = max(
                 0,
                 round(
@@ -356,8 +429,6 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             sold_units += sold
             lost_units += lost
             lost_revenue += lost * effective_price
-            last_forecast[int(row["product_id"])] = forecast
-            last_demand[int(row["product_id"])] = demand
 
         rent = int(store["rent_per_day"])
         gross_profit = revenue - cogs
@@ -415,7 +486,22 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             ),
             amount=net_profit,
         )
-        if lost_units > 0:
+
+        lost_rows = fetch_all(
+            conn,
+            """
+            SELECT p.name, s.lost_units
+            FROM sales AS s
+            JOIN products AS p ON p.id = s.product_id
+            WHERE s.day = ? AND s.lost_units > 0
+            ORDER BY p.id
+            """,
+            (day,),
+        )
+        if lost_rows:
+            lost_parts = ", ".join(
+                f"{row['name']} — {row['lost_units']} шт." for row in lost_rows
+            )
             _insert_event(
                 conn,
                 day=day,
@@ -423,9 +509,8 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
                 kind="system",
                 title="Упущенные продажи",
                 detail=(
-                    f"Спрос превысил остаток на {lost_units} шт. "
-                    f"Потерянная выручка: {lost_revenue} ₽. "
-                    "Кофе закончился на полке."
+                    f"Спрос превысил остаток: {lost_parts}. "
+                    f"Потерянная выручка: {lost_revenue} ₽."
                 ),
                 amount=-lost_revenue,
             )
@@ -457,7 +542,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             detail="Действует сегодня. Модель учтёт скидку в прогнозе спроса.",
         )
 
-    _apply_demo_weights(conn, products, last_forecast, last_demand)
+    _apply_demo_weights(conn, products)
 
     _insert_event(
         conn,
@@ -472,17 +557,12 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
 def _apply_demo_weights(
     conn: sqlite3.Connection,
     products: list[sqlite3.Row],
-    last_forecast: dict[int, int],
-    last_demand: dict[int, int],
 ) -> None:
     for product in products:
         profile = WEIGHT_PROFILES.get(
             str(product["category"]),
             {"price": 1.0, "season": 1.0, "promo": 1.0, "availability": 1.0},
         )
-        forecast = last_forecast.get(int(product["id"]), 1)
-        demand = last_demand.get(int(product["id"]), forecast)
-        delta_pct = round((demand - forecast) / max(forecast, 1) * 100)
 
         for factor in FACTORS:
             new_value = float(profile[factor])
@@ -495,7 +575,6 @@ def _apply_demo_weights(
             if abs(new_value - 1.0) < 0.001:
                 continue
 
-            direction = "сильнее" if new_value > 1.0 else "слабее"
             label = FACTOR_LABELS[factor]
             _insert_event(
                 conn,
@@ -507,9 +586,9 @@ def _apply_demo_weights(
                 kind="weight",
                 title=f"Вес «{label}»: 1.00 → {new_value:.2f}",
                 detail=(
-                    f"{product['name']}. День 3: прогноз {forecast} шт., "
-                    f"факт {demand} шт. ({delta_pct:+d}%). "
-                    f"Модель {direction} учитывает фактор «{label.lower()}»."
+                    f"{product['name']}. Стартовая калибровка категории "
+                    f"«{product['category']}»: фактор «{label.lower()}» "
+                    f"получает вес {new_value:.2f}."
                 ),
             )
 
