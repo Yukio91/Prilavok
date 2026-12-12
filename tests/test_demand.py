@@ -13,9 +13,12 @@ from app.domain.demand import (
     availability_factor,
     clamp_weight,
     daily_noise,
+    demand_breakdown,
+    demand_from_strengths,
     forecast_units,
     price_factor,
     promo_factor,
+    round_units,
     season_multiplier,
     weighted_multiplier,
 )
@@ -24,7 +27,7 @@ BASE_WEIGHTS = {name: 1.0 for name in FACTORS}
 BASE_FORECAST = {
     "base_demand": 10.0,
     "traffic": 1.0,
-    "price": 50,
+    "effective_price": 50,
     "ref_price": 50,
     "elasticity": 1.5,
     "season_factor": 1.0,
@@ -72,6 +75,8 @@ def test_promo_factor_matches_discount() -> None:
     assert promo_factor(15) == pytest.approx(1.15)
     with pytest.raises(ValueError):
         promo_factor(-1)
+    with pytest.raises(ValueError):
+        promo_factor(7)
 
 
 def test_availability_factor_scales_with_coverage() -> None:
@@ -93,6 +98,8 @@ def test_clamp_weight_enforces_range() -> None:
     assert clamp_weight(0.1) == WEIGHT_MIN
     assert clamp_weight(1.25) == pytest.approx(1.25)
     assert clamp_weight(99) == WEIGHT_MAX
+    with pytest.raises(ValueError):
+        clamp_weight(float("nan"))
 
 
 def test_weighted_multiplier_applies_exponents() -> None:
@@ -118,9 +125,13 @@ def test_baseline_forecast() -> None:
 
 
 def test_lower_price_increases_forecast() -> None:
-    assert forecast(price=40) == 14
-    assert forecast(price=60) == 8
-    assert forecast(price=40) > forecast(price=50) > forecast(price=60)
+    assert forecast(effective_price=40) == 14
+    assert forecast(effective_price=60) == 8
+    assert (
+        forecast(effective_price=40)
+        > forecast(effective_price=50)
+        > forecast(effective_price=60)
+    )
 
 
 def test_promo_and_season_increase_forecast() -> None:
@@ -128,6 +139,11 @@ def test_promo_and_season_increase_forecast() -> None:
     assert forecast(promo_discount=15) == 12
     assert forecast(season_factor=0.9) == 9
     assert forecast(season_factor=1.1) == 11
+
+
+def test_promo_composes_with_discounted_price() -> None:
+    # 50 rubles with 10% off is 45, then the promo adds visibility on top.
+    assert forecast(effective_price=45, promo_discount=10) == 13
 
 
 def test_availability_reduces_forecast_when_stock_is_low() -> None:
@@ -142,15 +158,60 @@ def test_weights_amplify_and_clamp() -> None:
     clamped = {**BASE_WEIGHTS, "price": 99.0}
     neutral = {name: 1.0 for name in FACTORS}
 
-    assert forecast(price=40, weights=amplified) == 20
-    assert forecast(price=40, weights=clamped) == 20
-    assert forecast(price=40, weights=amplified) > forecast(
-        price=40, weights=neutral
+    assert forecast(effective_price=40, weights=amplified) == 20
+    assert forecast(effective_price=40, weights=clamped) == 20
+    assert forecast(effective_price=40, weights=amplified) > forecast(
+        effective_price=40, weights=neutral
     )
 
 
 def test_missing_weights_default_to_neutral() -> None:
     assert forecast(weights={}) == forecast()
+
+
+def test_season_promo_and_availability_weights_reach_forecast() -> None:
+    season_heavy = {**BASE_WEIGHTS, "season": 2.0}
+    promo_heavy = {**BASE_WEIGHTS, "promo": 2.0}
+    availability_heavy = {**BASE_WEIGHTS, "availability": 2.0}
+
+    assert forecast(season_factor=0.9, weights=season_heavy) == 8
+    assert forecast(promo_discount=10, weights=promo_heavy) == 12
+    assert forecast(stock_qty=5, weights=availability_heavy) == 4
+
+
+def test_round_units_uses_half_up() -> None:
+    assert round_units(10.5) == 11
+    assert round_units(10.49) == 10
+    assert round_units(0) == 0
+    assert forecast(base_demand=10.5) == 11
+    with pytest.raises(ValueError):
+        round_units(-1)
+
+
+def test_demand_breakdown_shares_factors_with_actual_demand() -> None:
+    breakdown = demand_breakdown(
+        base_demand=10,
+        traffic=1,
+        effective_price=40,
+        ref_price=50,
+        elasticity=1.5,
+        season_factor=1.0,
+        promo_discount=0,
+        stock_qty=100,
+        weights=BASE_WEIGHTS,
+    )
+
+    assert breakdown.base_units == pytest.approx(10)
+    assert breakdown.factors["price"] == pytest.approx(1.3975, rel=1e-4)
+    assert breakdown.expected_units == pytest.approx(13.975, rel=1e-4)
+    assert demand_from_strengths(breakdown, BASE_WEIGHTS) == 14
+    assert demand_from_strengths(
+        breakdown, {**BASE_WEIGHTS, "price": 2.0}
+    ) == 20
+    assert demand_from_strengths(breakdown, BASE_WEIGHTS, noise=0.95) == 13
+
+    with pytest.raises(ValueError):
+        demand_from_strengths(breakdown, BASE_WEIGHTS, noise=0.5)
 
 
 def test_noise_is_deterministic_and_bounded() -> None:
@@ -169,7 +230,9 @@ def test_noise_is_deterministic_and_bounded() -> None:
 def test_forecast_applies_noise() -> None:
     noise = daily_noise("BREAD", 1)
     assert noise != 1.0
-    assert forecast(noise=noise) == math.floor(10 * noise + 0.5)
+    assert forecast(base_demand=100, noise=noise) == math.floor(100 * noise + 0.5)
+    assert forecast(base_demand=100, noise=0.92) == 92
+    assert forecast(base_demand=100, noise=1.04) == 104
 
 
 def test_forecast_rejects_invalid_input() -> None:
@@ -180,4 +243,8 @@ def test_forecast_rejects_invalid_input() -> None:
     with pytest.raises(ValueError):
         forecast(stock_qty=-1)
     with pytest.raises(ValueError):
-        forecast(noise=-1)
+        forecast(noise=0)
+    with pytest.raises(ValueError):
+        forecast(noise=1.05)
+    with pytest.raises(ValueError):
+        price_factor(1, 1000, 1000)

@@ -14,7 +14,9 @@ from app.db import (
     init_db,
     resolve_db_path,
 )
-from app.domain.demand import daily_noise
+from app.domain.adaptation import FACTOR_TITLES
+from app.domain.demand import FACTORS, daily_noise
+from app.domain.truth import true_strengths
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
 DEMO_SEED_VERSION = "2"
@@ -25,20 +27,6 @@ DAY_PLAN = [
     (3, 1.00, "Среда, середина недели"),
     (4, 1.05, "Четверг, вечерние покупки"),
 ]
-
-FACTORS = ("price", "season", "promo", "availability")
-FACTOR_LABELS = {
-    "price": "Цена",
-    "season": "Сезонность",
-    "promo": "Промо",
-    "availability": "Наличие",
-}
-WEIGHT_PROFILES = {
-    "Продукты": {"price": 1.02, "season": 0.99, "promo": 1.00, "availability": 1.00},
-    "Напитки": {"price": 1.04, "season": 1.02, "promo": 1.03, "availability": 0.98},
-    "Снеки": {"price": 1.01, "season": 1.03, "promo": 1.04, "availability": 1.01},
-    "Бытовое": {"price": 0.98, "season": 0.97, "promo": 1.00, "availability": 0.99},
-}
 
 START_CASH = 17_000
 COFFEE_STARTER_QTY = 4
@@ -556,10 +544,7 @@ def _apply_demo_weights(
     products: list[sqlite3.Row],
 ) -> None:
     for product in products:
-        profile = WEIGHT_PROFILES.get(
-            str(product["category"]),
-            {"price": 1.0, "season": 1.0, "promo": 1.0, "availability": 1.0},
-        )
+        profile = true_strengths(str(product["category"]))
 
         for factor in FACTORS:
             new_value = float(profile[factor])
@@ -572,7 +557,7 @@ def _apply_demo_weights(
             if abs(new_value - 1.0) < 0.001:
                 continue
 
-            label = FACTOR_LABELS[factor]
+            label = FACTOR_TITLES[factor]
             _insert_event(
                 conn,
                 day=3,
