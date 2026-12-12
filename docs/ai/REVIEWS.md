@@ -16,4 +16,4 @@
 | T04 | feat/T04-db-schema | — | — | legacy | legacy | 2026-12-12 |
 | T05 | feat/T05-demo-seed | — | — | legacy | legacy | 2026-12-12 |
 | T06 | feat/T06-demand | — | — | legacy | legacy | 2026-12-12 |
-| T07 | feat/T07-adaptation | 3c50002 | ses_d95c7a301ffePqoD5dUOkvAgEH | pending | — | 2026-12-12 |
+| T07 | feat/T07-adaptation | 3c50002 | ses_d95c7a301ffePqoD5dUOkvAgEH | approved | APPROVE | 2026-12-12 |
