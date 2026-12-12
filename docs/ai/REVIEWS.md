@@ -18,3 +18,4 @@
 | T06 | feat/T06-demand | — | — | legacy | legacy | 2026-12-12 |
 | T07 | feat/T07-adaptation | 3c50002 | ses_d95c7a301ffePqoD5dUOkvAgEH | approved | APPROVE | 2026-12-12 |
 | T08 | feat/T08-simulation | 860426d | ses_d95813603ffetdYPa3PaSy4Hua | approved | APPROVE | 2026-12-12 |
+| T09 | feat/T09-automation | 98f5840 | ses_d95598cadffeVFfMKUpSlZVkJP | pending | — | 2026-12-12 |
