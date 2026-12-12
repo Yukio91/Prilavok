@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ project_name }} — от ларька до торговой сети{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">П</span>
+        <span class="brand-text">
+          <strong>{{ project_name }}</strong>
+          <small>от ларька до торговой сети</small>
+        </span>
+      </a>
+
+      {% if shell %}
+      <div class="topbar-state" aria-label="Состояние игры">
+        <span class="state-chip">
+          <span class="state-label">День</span>
+          <strong>{{ shell.day }}</strong>
+        </span>
+        <span class="state-chip">
+          <span class="state-label">Фаза</span>
+          <strong>{{ shell.phase_label }}</strong>
+        </span>
+        <span class="state-chip">
+          <span class="state-label">Уровень</span>
+          <strong>{{ shell.level_label }}</strong>
+        </span>
+        <span class="state-chip state-chip-cash">
+          <span class="state-label">Касса</span>
+          <strong>{{ shell.cash|money }} ₽</strong>
+        </span>
+      </div>
+      {% else %}
+      <span class="badge badge-neutral">v{{ app_version }}</span>
+      {% endif %}
+    </div>
+
+    <nav class="topnav" aria-label="Основная навигация">
+      <div class="topnav-inner">
+        <a class="nav-link{% if active_page == 'today' %} is-active{% endif %}" href="/"{% if active_page == 'today' %} aria-current="page"{% endif %}>Сегодня</a>
+        <span class="nav-link is-disabled" aria-disabled="true">Управление <span class="nav-soon">скоро</span></span>
+        <span class="nav-link is-disabled" aria-disabled="true">Отчёт <span class="nav-soon">скоро</span></span>
+        <span class="nav-link is-disabled" aria-disabled="true">Модель <span class="nav-soon">скоро</span></span>
+        <span class="nav-link is-disabled" aria-disabled="true">Журнал <span class="nav-soon">скоро</span></span>
+        <span class="topnav-spacer"></span>
+        {% if shell %}
+        <span class="topnav-hint">{{ shell.season_label }}</span>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="page-footer">
+    <span>{{ project_name }} · демо-версия {{ app_version }}</span>
+    <span>Состояние игры хранится в SQLite</span>
+  </footer>
+</body>
+</html>

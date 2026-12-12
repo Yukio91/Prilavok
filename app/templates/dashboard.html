@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}День {{ view.shell.day }} · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>{{ view.headline }}</h1>
+    <p class="lead">
+      {% if view.open_day %}
+      {{ view.season_label }}. На полках {{ view.totals.sku_count }} SKU и
+      {{ view.totals.stock_units }} единиц товара. Прогноз дня —
+      {{ view.totals.expected_revenue|money }} ₽ выручки.
+      {% else %}
+      {{ view.season_label }}. День закрыт: итоги готовы, следующий начнётся с новой закупки.
+      {% endif %}
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">Сезон ×{{ '%g'|format(view.season_factor)|replace('.', ',') }}</span>
+      <span class="badge badge-neutral">Аренда {{ view.totals.rent|money }} ₽/день</span>
+      <span class="badge badge-neutral">{{ view.totals.promo_count }} промо</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Касса</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.shell.cash|money }} ₽</strong>
+    {% if view.yesterday %}
+    <span class="head-note">{{ view.yesterday_title }}: {{ view.yesterday.net_profit|signed_money }} ₽ чистой прибыли</span>
+    {% else %}
+    <span class="head-note">Стартовый капитал</span>
+    {% endif %}
+    <div class="head-card-foot">
+      <span>{% if view.yesterday %}После дня {{ view.yesterday.day }}{% else %}Первый день{% endif %}</span>
+      <span>{{ view.shell.level_label }}</span>
+    </div>
+  </aside>
+</section>
+
+<section class="kpi-grid" aria-label="Главные показатели">
+  <article class="kpi-card">
+    <span class="kpi-label">Свободные деньги</span>
+    <strong class="kpi-value">{{ view.shell.cash|money }} ₽</strong>
+    <span class="kpi-note">Доступно на закупку и аренду</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Запас на полках</span>
+    <strong class="kpi-value">{{ view.totals.stock_units }} ед.</strong>
+    <span class="kpi-note">{{ view.totals.stock_cost|money }} ₽ по закупке · {{ view.totals.sku_count }} SKU</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Прогноз выручки</span>
+    <strong class="kpi-value">{{ view.totals.expected_revenue|money }} ₽</strong>
+    <span class="kpi-note">Маржа {{ view.totals.expected_gross|money }} ₽ · {{ view.totals.margin_percent }}%</span>
+  </article>
+
+  {% if view.totals.low_stock_count > 0 %}
+  <article class="kpi-card is-alert">
+    <span class="kpi-label">Риск дефицита</span>
+    <strong class="kpi-value">{{ view.totals.low_stock_count }} SKU</strong>
+    <span class="kpi-note">Не хватит {{ view.totals.risk_units }} ед. · {{ view.totals.risk_revenue|money }} ₽</span>
+  </article>
+  {% else %}
+  <article class="kpi-card is-good">
+    <span class="kpi-label">Полки готовы</span>
+    <strong class="kpi-value">Запас есть</strong>
+    <span class="kpi-note">Прогноз спроса покрыт полностью</span>
+  </article>
+  {% endif %}
+</section>
+
+<div class="dashboard-grid">
+  <div class="dashboard-main">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Ассортимент</span>
+          <h2>Полки и прогноз</h2>
+          <p class="panel-sub">{{ view.totals.sku_count }} SKU · {{ view.totals.stock_units }} единиц · {{ view.totals.promo_count }} промо</p>
+        </div>
+        <span class="badge badge-neutral">{{ view.totals.forecast_units }} ед. спроса</span>
+      </header>
+
+      <div class="table-wrap">
+        <table class="assortment">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              <th>Цена</th>
+              <th>Промо</th>
+              <th class="num">Остаток</th>
+              <th class="num">Прогноз</th>
+              <th class="num">Выручка</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in view.products %}
+            <tr class="row-{{ product.stock_status }}">
+              <td>
+                <span class="product">
+                  <strong>{{ product.name }}</strong>
+                  <small>{{ product.category }} · {{ product.sku }}</small>
+                </span>
+              </td>
+              <td>
+                {% if product.effective_price_min == product.effective_price_max %}
+                <strong>{{ product.effective_price_min|money }} ₽</strong>
+                  {% if product.has_promo %}
+                  <s>
+                    {% if product.price_min == product.price_max %}{{ product.price_min|money }}
+                    {% else %}от {{ product.price_min|money }}{% endif %} ₽
+                  </s>
+                  {% endif %}
+                {% else %}
+                <strong>{{ product.effective_price_min|money }}–{{ product.effective_price_max|money }} ₽</strong>
+                  {% if product.has_promo %}
+                  <s>от {{ product.price_min|money }} ₽</s>
+                  {% endif %}
+                {% endif %}
+              </td>
+              <td>
+                {% if product.has_promo %}
+                <span class="promo-tag">{{ product.promo_label }}</span>
+                <small class="promo-source">{{ product.promo_source_label }}</small>
+                {% else %}
+                <span class="muted">—</span>
+                {% endif %}
+              </td>
+              <td class="num">
+                {{ product.stock_qty }} <small>{{ product.unit }}</small>
+              </td>
+              <td class="num">{{ product.forecast_units }}</td>
+              <td class="num">{{ product.expected_revenue|money }} ₽</td>
+              <td>
+                <span class="status status-{{ product.stock_status }}">{{ product.status_label }}</span>
+                {% if product.status_note %}
+                <small class="status-note">{{ product.status_note }}</small>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td>Итого</td>
+              <td></td>
+              <td>{{ view.totals.promo_count }}</td>
+              <td class="num">{{ view.totals.stock_units }} ед.</td>
+              <td class="num">{{ view.totals.forecast_units }} ед.</td>
+              <td class="num">{{ view.totals.expected_revenue|money }} ₽</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <footer class="panel-foot">
+        Прогноз учитывает цену, сезон, промо и текущий остаток. Ожидаемая выручка — продажи в пределах запаса.
+      </footer>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Журнал</span>
+          <h2>Последние события</h2>
+        </div>
+        <span class="badge badge-neutral">лента</span>
+      </header>
+
+      {% if view.events %}
+      <div class="timeline">
+        {% for event in view.events %}
+        <article class="event">
+          <span class="event-day">День {{ event.day }}</span>
+          <div class="event-body">
+            <div class="event-top">
+              <span class="event-kind kind-{{ event.kind }}">{{ event.kind_label }}</span>
+              <strong>{{ event.title }}</strong>
+            </div>
+            {% if event.detail %}
+            <p class="event-detail">{{ event.detail }}</p>
+            {% endif %}
+          </div>
+          {% if event.amount is not none %}
+          <span class="event-amount {% if event.amount < 0 %}negative{% elif event.amount > 0 %}positive{% endif %}">
+            {{ event.amount|signed_money }} ₽
+          </span>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty-note">Событий пока нет.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Развитие</span>
+          <h2>Уровень {{ view.progress.level }} · {{ view.progress.level_label }}</h2>
+        </div>
+      </header>
+
+      <div class="panel-body">
+        <div class="level-track" aria-label="Уровни развития">
+          {% for step in view.progress.levels %}
+          <span class="level-step is-{{ step.state }}">
+            <small>Уровень {{ step.level }}</small>
+            {{ step.label }}
+          </span>
+          {% endfor %}
+        </div>
+
+        {% if view.progress.is_max %}
+        <p class="progress-lead">{{ view.progress.perk }}</p>
+        {% else %}
+        <p class="progress-lead">Следующий шаг — <strong>{{ view.progress.target_title }}</strong></p>
+
+        <div class="requirement">
+          <div class="requirement-head">
+            <span>День</span>
+            <strong>{{ view.shell.day }} / {{ view.progress.min_day }}</strong>
+          </div>
+          <div class="meter"><span style="width: {{ view.progress.day_percent }}%"></span></div>
+          <span class="requirement-note">
+            {% if view.progress.day_met %}условие выполнено{% else %}ещё {{ view.progress.days_left }} дн.{% endif %}
+          </span>
+        </div>
+
+        <div class="requirement">
+          <div class="requirement-head">
+            <span>Касса</span>
+            <strong>{{ view.shell.cash|money }} / {{ view.progress.min_cash|money }} ₽</strong>
+          </div>
+          <div class="meter"><span style="width: {{ view.progress.cash_percent }}%"></span></div>
+          <span class="requirement-note">
+            {% if view.progress.cash_met %}условие выполнено{% else %}ещё {{ view.progress.cash_left|money }} ₽{% endif %}
+          </span>
+        </div>
+
+        <p class="hint">{{ view.progress.perk }}</p>
+        <p class="hint">Уровень откроется, когда выполнены оба условия.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Точки</span>
+          <h2>Точки продаж</h2>
+        </div>
+        <span class="badge badge-neutral">{{ view.stores|length }}</span>
+      </header>
+
+      <div class="panel-body store-list">
+        {% for store in view.stores %}
+        <article class="store-row">
+          <div class="store-main">
+            <strong>{{ store.name }}</strong>
+            <span>{{ store.kind_label }} · трафик ×{{ '%g'|format(store.traffic)|replace('.', ',') }}</span>
+          </div>
+          <div class="store-side">
+            <strong>{{ store.rent|money }} ₽<small>/день</small></strong>
+            <span>{{ store.sku_count }} SKU · {{ store.stock_units }} ед.</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      <footer class="panel-foot">Аренда суммарно — {{ view.totals.rent|money }} ₽/день.</footer>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Контекст</span>
+          <h2>Условия дня</h2>
+        </div>
+      </header>
+      <div class="panel-body">
+        <dl class="facts">
+          <div>
+            <dt>Сезон</dt>
+            <dd>{{ view.season_label }}</dd>
+          </div>
+          <div>
+            <dt>Множитель</dt>
+            <dd>×{{ '%.2f'|format(view.season_factor)|replace('.', ',') }}</dd>
+          </div>
+          <div>
+            <dt>Полки</dt>
+            <dd>{{ view.totals.sku_count }} SKU</dd>
+          </div>
+          <div>
+            <dt>Акции</dt>
+            <dd>{{ view.totals.promo_count }}</dd>
+          </div>
+        </dl>
+        <p class="hint">Сезонность и промо уже входят в прогноз спроса.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">{{ view.yesterday_title }}</span>
+          <h2>{% if view.yesterday %}День {{ view.yesterday.day }}{% else %}Нет отчёта{% endif %}</h2>
+        </div>
+      </header>
+
+      {% if view.yesterday %}
+      <div class="panel-body">
+        <div class="mini-grid">
+          <div class="mini-stat">
+            <span>Выручка</span>
+            <strong>{{ view.yesterday.revenue|money }} ₽</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Чистая</span>
+            <strong class="{% if view.yesterday.net_profit >= 0 %}positive{% else %}negative{% endif %}">
+              {{ view.yesterday.net_profit|signed_money }} ₽
+            </strong>
+          </div>
+          <div class="mini-stat">
+            <span>Продано</span>
+            <strong>{{ view.yesterday.sold_units }} ед.</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Упущено</span>
+            <strong class="{% if view.yesterday.lost_units > 0 %}negative{% endif %}">
+              {{ view.yesterday.lost_units }} ед.
+            </strong>
+          </div>
+        </div>
+        <p class="hint">
+          {{ view.yesterday.season_label }}{% if view.yesterday.lost_revenue > 0 %} · {{ view.yesterday.lost_revenue|money }} ₽ недополучено из-за пустых полок{% endif %}.
+        </p>
+      </div>
+      {% else %}
+      <p class="empty-note">Первый день ещё не закрыт — отчёт появится вечером.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
