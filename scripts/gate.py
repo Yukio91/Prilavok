@@ -25,6 +25,7 @@ def main() -> int:
     """Execute all checks and print the gate result."""
     results = [
         run("ruff", [sys.executable, "-m", "ruff", "check", "."]),
+        run("review guard", [sys.executable, "scripts/check_reviews.py"]),
         run("pytest", [sys.executable, "-m", "pytest", "-q"]),
     ]
 

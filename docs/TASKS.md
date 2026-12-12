@@ -3,6 +3,8 @@
 Статусы: `todo` · `doing` · `review` · `done` · `cut`.
 Статус меняется только после зелёного `python scripts/gate.py`.
 Ревью выполняет отдельный агент с чистым контекстом.
+Статус `review` ставится только после запуска субагента и записи его session ID
+в `docs/ai/REVIEWS.md`; это проверяет `scripts/check_reviews.py` внутри gate.
 
 ## M0 — Каркас и процесс
 
