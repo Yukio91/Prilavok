@@ -1,57 +1,57 @@
-# Prilavok — правила работы
+# Prilavok — working agreement
 
-«Прилавок» — однопользовательская игра-симулятор «от ларька до торговой сети».
-Стек: Python 3.12, FastAPI, Jinja2, HTMX, SQLite без ORM, один CSS-файл.
-Деплой: Render, free, native Python.
+«Прилавок» is a single-player shop simulator: from a street stall to a retail chain.
+Stack: Python 3.12, FastAPI, Jinja2, HTMX, SQLite without an ORM, one CSS file.
+Deployment: Render, free plan, native Python.
 
-## Роли
+## Roles
 
 ### Supervisor
-- Владеет скоупом, приоритетами и доской `docs/TASKS.md`.
-- Формулирует критерии приёмки и режет работу на небольшие задачи.
-- Проверяет демо-сценарий и внешнее впечатление.
-- Не пишет код напрямую.
+- Owns scope, priorities, and the `docs/TASKS.md` board.
+- Defines acceptance criteria and splits work into small tasks.
+- Reviews the demo scenario and the external impression.
+- Does not write code directly.
 
 ### Developer
-- Берёт задачу из `docs/TASKS.md`, переводит в `doing`, создаёт ветку `feat/Txx-slug`.
-- Пишет код, тесты и обновляет документацию.
-- Запускает `python scripts/gate.py` до зелёного результата.
-- Не мержит собственную работу.
+- Picks a task from `docs/TASKS.md`, moves it to `doing`, creates a `feat/Txx-slug` branch.
+- Writes code, tests, and updates documentation.
+- Runs `python scripts/gate.py` until it is green.
+- Does not merge their own work.
 
 ### Reviewer
-- Работает с чистым контекстом: читает задачу, diff и критерии приёмки.
-- Независимо запускает gate, проверяет SQL, тесты и поведение UI.
-- Возвращает задачу на доработку или одобряет merge.
-- Не переписывает код во время ревью.
+- Works from a clean context: reads the task, diff, and acceptance criteria.
+- Runs the gate independently and checks SQL, tests, and UI behavior.
+- Returns the task for rework or approves the merge.
+- Does not rewrite code during review.
 
-## Цикл задачи
+## Task cycle
 
-1. `todo` → `doing`, ветка `feat/Txx-slug`.
-2. Реализация + тесты + обновление `docs/TASKS.md`.
+1. `todo` → `doing`, branch `feat/Txx-slug`.
+2. Implementation + tests + `docs/TASKS.md` update.
 3. `python scripts/gate.py` → `GATE PASSED`.
-4. Ревью отдельным агентом/сессией.
-5. Merge в `main`, статус `done`.
-6. Короткая выгрузка сессии в `docs/ai/` и запись в `docs/ai/INDEX.md`.
+4. Review by a separate agent/session.
+5. Merge into `main`, set status to `done`.
+6. Write a short session export to `docs/ai/` and update `docs/ai/INDEX.md`.
 
-Исключение: первый bootstrap-коммит может быть сделан напрямую в `main`,
-чтобы не создавать пустую ветку.
+Exception: the initial bootstrap commit may go directly to `main` so the
+repository does not start from an empty branch.
 
-## Обязательные правила
+## Mandatory rules
 
-- Код, комментарии и commit messages — на английском.
-- README и интерфейс — на русском.
+- Code, comments, and commit messages are in English.
+- README and the user interface are in Russian.
 - Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
-- Никаких npm, сборки фронтенда, SPA, ORM, авторизации, Docker,
-  внешних API и платных сервисов.
-- Состояние игры хранится только в SQLite, не в памяти процесса.
-- Не коммитить `.venv/`, `data/*.db`, кеши и секреты.
-- Любое действие пользователя оставляет след в журнале операций.
+- No npm, frontend build step, SPA, ORM, authentication, Docker,
+  external APIs, or paid services.
+- Game state lives only in SQLite, never in process memory.
+- Never commit `.venv/`, `data/*.db`, caches, or secrets.
+- Every user action leaves a trace in the operations journal.
 
 ## Definition of Done
 
-- Задача принята по критериям из `docs/TASKS.md`.
-- `scripts/gate.py` печатает `GATE PASSED`.
-- Есть тесты на новую доменную логику.
-- Действие в UI даёт видимый результат: цифры, запись в журнале, пояснение.
-- Состояние переживает перезапуск процесса (в пределах доступной SQLite).
-- Обновлены `docs/TASKS.md` и, при необходимости, README.
+- The task meets its acceptance criteria in `docs/TASKS.md`.
+- `scripts/gate.py` prints `GATE PASSED`.
+- New domain logic is covered by tests.
+- The UI action produces a visible result: numbers, a journal entry, and an explanation.
+- State survives a process restart (within the available SQLite lifetime).
+- `docs/TASKS.md` is updated, and README is updated when needed.
