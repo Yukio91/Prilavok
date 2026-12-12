@@ -38,6 +38,12 @@ GET /health -> {"status":"ok"}
 GET / -> 200, <title>Прилавок — от ларька до торговой сети</title>
 ```
 
+## Ревью
+
+Reviewer: **APPROVE**. Gate и runtime smoke перепроверены на `13ae5be`.
+Non-blocking замечания закрыты: убран преждевременный auto-seed из README,
+ветка bootstrap отражена как `main`, версия берётся из `app.__version__`.
+
 ## Дальше
 
 T04: `schema.sql`, `db.py`, транзакции и bootstrap SQLite.

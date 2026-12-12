@@ -1,5 +1,5 @@
 # Render Blueprint: free native Python service.
-# SQLite is ephemeral on the free plan; the app re-seeds on cold start.
+# SQLite will be ephemeral on the free plan; auto-seed arrives with T04-T05.
 services:
   - type: web
     name: prilavok

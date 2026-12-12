@@ -7,6 +7,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app import __version__
+
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -38,7 +40,7 @@ def create_app() -> FastAPI:
             name="index.html",
             context={
                 "project_name": "Прилавок",
-                "app_version": "0.1.0",
+                "app_version": __version__,
             },
         )
 

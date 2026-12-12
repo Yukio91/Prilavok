@@ -8,9 +8,9 @@
 
 | ID | Задача | P | Статус | Ветка |
 |---|---|---|---|---|
-| T01 | AGENTS.md, README, TASKS, docs/ai, gitignore | P0 | review | `chore/bootstrap` |
-| T02 | FastAPI-скелет: `/health`, `/`, Jinja2, CSS, HTMX, render.yaml, gate | P0 | review | `chore/bootstrap` |
-| T03 | Локальная проверка скелета, gate, первый коммит | P0 | review | `chore/bootstrap` |
+| T01 | AGENTS.md, README, TASKS, docs/ai, gitignore | P0 | done | `main` (bootstrap) |
+| T02 | FastAPI-скелет: `/health`, `/`, Jinja2, CSS, HTMX, render.yaml, gate | P0 | done | `main` (bootstrap) |
+| T03 | Локальная проверка скелета, gate, первый коммит | P0 | done | `main` (bootstrap) |
 
 ## M1 — Данные и домен
 
