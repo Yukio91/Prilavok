@@ -21,6 +21,7 @@ from app.domain.demand import (
     FACTORS,
     WEIGHT_MAX,
     WEIGHT_MIN,
+    daily_noise,
     demand_breakdown,
     demand_from_strengths,
     forecast_units,
@@ -232,6 +233,54 @@ def test_multi_factor_history_converges_to_hidden_strengths() -> None:
         assert weights[factor] == pytest.approx(hidden[factor], abs=0.02)
 
 
+def test_convergence_survives_daily_noise() -> None:
+    """The noisy convergence check deliberately uses reciprocal factors."""
+    hidden_weight = 1.35
+    weight = 1.0
+    factor_values = [0.5, 2.0, 0.8, 1.25]
+
+    for day in range(1, 601):
+        factor_value = factor_values[day % len(factor_values)]
+        factors = single_factor("price", factor_value)
+        forecast = round_units(1_000_000 * factor_value**weight)
+        actual = round_units(
+            1_000_000
+            * factor_value**hidden_weight
+            * daily_noise("NOISY-SKU", day)
+        )
+        updates = adapt_weights(
+            factors=factors,
+            weights={**neutral_weights(), "price": weight},
+            actual_units=actual,
+            forecast_units=forecast,
+        )
+        if updates:
+            weight = updates[0].new_value
+
+    assert weight == pytest.approx(hidden_weight, abs=0.05)
+
+
+def test_constant_factor_proportions_are_not_identifiable() -> None:
+    """With price and promo always equal, only their combined weight is known."""
+    factors = {"price": 1.2, "season": 1.0, "promo": 1.2, "availability": 1.0}
+    hidden = {**neutral_weights(), "price": 1.3, "promo": 0.7}
+
+    forecast = round_units(1_000_000 * weighted_multiplier(factors, neutral_weights()))
+    actual = round_units(1_000_000 * weighted_multiplier(factors, hidden))
+    updates = adapt_weights(
+        factors=factors,
+        weights=neutral_weights(),
+        actual_units=actual,
+        forecast_units=forecast,
+    )
+
+    assert forecast == actual
+    assert updates == []
+    assert weighted_multiplier(factors, neutral_weights()) == pytest.approx(
+        weighted_multiplier(factors, hidden)
+    )
+
+
 def test_weight_is_clamped_to_schema_range() -> None:
     weight = 1.99
     for _ in range(40):
@@ -418,6 +467,10 @@ def test_journal_title_and_reason() -> None:
     assert error_percent(863, 900) == pytest.approx(-4.111, rel=1e-3)
     with pytest.raises(ValueError):
         error_percent(10, 0)
+    with pytest.raises(ValueError):
+        error_percent(10**1000, 1)
+    with pytest.raises(ValueError):
+        error_percent(10, 10**1000)
 
 
 def test_journal_reason_uses_product_unit() -> None:
@@ -444,6 +497,15 @@ def test_journal_reason_uses_product_unit() -> None:
             day=4,
             product_name="Яйца",
             unit=" ",
+            actual_units=863,
+            forecast_units=900,
+        )
+    with pytest.raises(ValueError):
+        format_reason(
+            updates[0],
+            day=4,
+            product_name="Яйца",
+            unit=None,  # type: ignore[arg-type]
             actual_units=863,
             forecast_units=900,
         )

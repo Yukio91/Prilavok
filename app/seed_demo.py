@@ -15,11 +15,12 @@ from app.db import (
     resolve_db_path,
 )
 from app.domain.adaptation import FACTOR_TITLES
-from app.domain.demand import FACTORS, daily_noise
+from app.domain.demand import FACTORS
+from app.domain.simulation import ListingInput, simulate_line
 from app.domain.truth import true_strengths
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
-DEMO_SEED_VERSION = "2"
+DEMO_SEED_VERSION = "3"
 
 DAY_PLAN = [
     (1, 0.90, "Понедельник, тихий старт"),
@@ -138,11 +139,13 @@ def _listing_rows(conn: sqlite3.Connection, store_id: int) -> list[sqlite3.Row]:
         SELECT
             l.id AS listing_id,
             l.price,
+            l.promo_discount,
             l.stock_qty,
             p.id AS product_id,
             p.sku,
             p.name,
             p.category,
+            p.unit,
             p.cost,
             p.ref_price,
             p.base_demand,
@@ -226,6 +229,13 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
 
     store_id = int(store["id"])
     products = fetch_all(conn, "SELECT * FROM products ORDER BY id")
+    weights_by_product: dict[int, dict[str, float]] = {}
+    for row in fetch_all(
+        conn, "SELECT product_id, factor, value FROM weights"
+    ):
+        weights_by_product.setdefault(int(row["product_id"]), {})[
+            str(row["factor"])
+        ] = float(row["value"])
 
     for day, season_factor, label in DAY_PLAN:
         status = "open" if day == len(DAY_PLAN) else "closed"
@@ -354,39 +364,41 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         lost_revenue = 0
 
         for row in rows:
-            # The demo deliberately freezes the pre-T08 formula so the fixed
-            # demo figures in tests/test_seed.py stay stable. T08 replaces this
-            # block with demand_breakdown and demand_from_strengths.
-            promo = 10 if day == 2 and row["sku"] == "CHOC" else 0
-            effective_price = round(int(row["price"]) * (1 - promo / 100))
-            price_factor = (effective_price / int(row["ref_price"])) ** (
-                -float(row["elasticity"])
+            promo = 10 if day == 2 and row["sku"] == "CHOC" else int(
+                row["promo_discount"]
             )
-            noise = daily_noise(str(row["sku"]), day)
-            demand = max(
-                0,
-                round(
-                    float(row["base_demand"])
-                    * float(store["traffic"])
-                    * season_factor
-                    * price_factor
-                    * noise
+            product_id = int(row["product_id"])
+            line = simulate_line(
+                ListingInput(
+                    store_id=store_id,
+                    product_id=product_id,
+                    sku=str(row["sku"]),
+                    name=str(row["name"]),
+                    category=str(row["category"]),
+                    unit=str(row["unit"]),
+                    price=int(row["price"]),
+                    promo_discount=promo,
+                    stock_qty=int(row["stock_qty"]),
+                    cost=int(row["cost"]),
+                    ref_price=int(row["ref_price"]),
+                    base_demand=float(row["base_demand"]),
+                    elasticity=float(row["elasticity"]),
+                    traffic=float(store["traffic"]),
+                    weights=weights_by_product.get(product_id, {}),
                 ),
+                day=day,
+                season_factor=season_factor,
+                hidden_strengths=true_strengths(str(row["category"])),
             )
-            stock = int(row["stock_qty"])
-            sold = min(stock, demand)
-            lost = max(0, demand - sold)
-            forecast = max(0, round(demand * 0.92))
 
-            row_revenue = sold * effective_price
-            row_cogs = sold * int(row["cost"])
-            gross_profit = row_revenue - row_cogs
-
-            conn.execute(
+            cursor = conn.execute(
                 "UPDATE listings SET stock_qty = stock_qty - ? "
-                "WHERE store_id = ? AND product_id = ?",
-                (sold, store_id, row["product_id"]),
+                "WHERE store_id = ? AND product_id = ? AND stock_qty >= ?",
+                (line.sold_units, store_id, product_id, line.sold_units),
             )
+            if cursor.rowcount != 1:
+                raise RuntimeError("demo listing changed during the prologue")
+
             conn.execute(
                 """
                 INSERT INTO sales
@@ -398,25 +410,25 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
                 (
                     day,
                     store_id,
-                    row["product_id"],
-                    effective_price,
-                    forecast,
-                    demand,
-                    sold,
-                    lost,
-                    row_revenue,
-                    row_cogs,
-                    gross_profit,
+                    product_id,
+                    line.effective_price,
+                    line.forecast_units,
+                    line.demand_units,
+                    line.sold_units,
+                    line.lost_units,
+                    line.revenue,
+                    line.cogs,
+                    line.gross_profit,
                 ),
             )
 
-            revenue += row_revenue
-            cogs += row_cogs
-            forecast_units += forecast
-            demand_units += demand
-            sold_units += sold
-            lost_units += lost
-            lost_revenue += lost * effective_price
+            revenue += line.revenue
+            cogs += line.cogs
+            forecast_units += line.forecast_units
+            demand_units += line.demand_units
+            sold_units += line.sold_units
+            lost_units += line.lost_units
+            lost_revenue += line.lost_units * line.effective_price
 
         rent = int(store["rent_per_day"])
         gross_profit = revenue - cogs
@@ -470,7 +482,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             title=f"День {day} закрыт",
             detail=(
                 f"Выручка {revenue} ₽ · валовая маржа {gross_profit} ₽ · "
-                f"упущено {lost_units} шт."
+                f"упущено {lost_units} ед."
             ),
             amount=net_profit,
         )
@@ -478,7 +490,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         lost_rows = fetch_all(
             conn,
             """
-            SELECT p.name, s.lost_units
+            SELECT p.name, p.unit, s.lost_units
             FROM sales AS s
             JOIN products AS p ON p.id = s.product_id
             WHERE s.day = ? AND s.lost_units > 0
@@ -488,7 +500,8 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         )
         if lost_rows:
             lost_parts = ", ".join(
-                f"{row['name']} — {row['lost_units']} шт." for row in lost_rows
+                f"{row['name']} — {row['lost_units']} {row['unit']}"
+                for row in lost_rows
             )
             _insert_event(
                 conn,
@@ -569,11 +582,12 @@ def _apply_demo_weights(
                 old_value=1.0,
                 new_value=new_value,
                 kind="weight",
-                title=f"Вес «{label}»: 1.00 → {new_value:.2f}",
+                title=f"Вес «{label}»: 1.000 → {new_value:.3f}",
                 detail=(
-                    f"{product['name']}. Стартовая калибровка категории "
-                    f"«{product['category']}»: фактор «{label.lower()}» "
-                    f"получает вес {new_value:.2f}."
+                    f"{product['name']}. Демо-калибровка после трёх дней: "
+                    f"категория «{product['category']}», фактор "
+                    f"«{label.lower()}» получает вес {new_value:.3f}. "
+                    f"Дальше веса меняются по итогам каждого дня."
                 ),
             )
 

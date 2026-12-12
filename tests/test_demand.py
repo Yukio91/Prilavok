@@ -10,6 +10,7 @@ from app.domain.demand import (
     FACTORS,
     WEIGHT_MAX,
     WEIGHT_MIN,
+    apply_discount,
     availability_factor,
     clamp_weight,
     daily_noise,
@@ -91,6 +92,19 @@ def test_promo_factor_matches_discount() -> None:
         promo_factor(7)
 
 
+def test_apply_discount_rounds_half_up() -> None:
+    assert apply_discount(45, 0) == 45
+    assert apply_discount(45, 10) == 41
+    assert apply_discount(89, 10) == 80
+    assert apply_discount(100, 15) == 85
+    with pytest.raises(ValueError):
+        apply_discount(0, 10)
+    with pytest.raises(ValueError):
+        apply_discount(45, 7)
+    with pytest.raises(ValueError):
+        apply_discount(True, 10)
+
+
 def test_availability_factor_scales_with_coverage() -> None:
     assert availability_factor(0, 10) == pytest.approx(AVAILABILITY_FLOOR)
     assert availability_factor(5, 10) == pytest.approx(0.6)
@@ -116,6 +130,49 @@ def test_availability_uses_seasonal_baseline() -> None:
     # Season 2.0 doubles the expected baseline, so stock 10 is only half coverage.
     assert forecast(season_factor=2.0, stock_qty=10) == 12
     assert forecast(season_factor=2.0, stock_qty=20) == 20
+
+
+def test_availability_ignores_price_and_promo() -> None:
+    """Availability depends on seasonal baseline, not on price or promo."""
+    base = demand_breakdown(
+        base_demand=10,
+        traffic=1,
+        effective_price=50,
+        ref_price=50,
+        elasticity=1.5,
+        season_factor=1.0,
+        promo_discount=0,
+        stock_qty=5,
+        weights=BASE_WEIGHTS,
+    )
+    cheaper = demand_breakdown(
+        base_demand=10,
+        traffic=1,
+        effective_price=40,
+        ref_price=50,
+        elasticity=1.5,
+        season_factor=1.0,
+        promo_discount=0,
+        stock_qty=5,
+        weights=BASE_WEIGHTS,
+    )
+    promo = demand_breakdown(
+        base_demand=10,
+        traffic=1,
+        effective_price=50,
+        ref_price=50,
+        elasticity=1.5,
+        season_factor=1.0,
+        promo_discount=10,
+        stock_qty=5,
+        weights=BASE_WEIGHTS,
+    )
+
+    assert base.factors["availability"] == pytest.approx(0.6)
+    assert cheaper.factors["availability"] == base.factors["availability"]
+    assert promo.factors["availability"] == base.factors["availability"]
+    assert cheaper.expected_units > base.expected_units
+    assert promo.expected_units > base.expected_units
 
 
 def test_clamp_weight_enforces_range() -> None:
@@ -220,6 +277,8 @@ def test_round_units_uses_half_up() -> None:
         round_units(float("nan"))
     with pytest.raises(ValueError):
         round_units(float("inf"))
+    with pytest.raises(ValueError):
+        round_units(10**1000)
 
 
 def test_demand_breakdown_shares_factors_with_actual_demand() -> None:
@@ -259,6 +318,13 @@ def test_noise_is_deterministic_and_bounded() -> None:
 
     with pytest.raises(ValueError):
         daily_noise("BREAD", 0)
+    for bad_day in (float("nan"), float("inf"), 1.5, True):
+        with pytest.raises(ValueError):
+            daily_noise("BREAD", bad_day)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        daily_noise("", 1)
+    with pytest.raises(ValueError):
+        daily_noise(123, 1)  # type: ignore[arg-type]
 
 
 def test_forecast_applies_noise() -> None:
@@ -290,3 +356,7 @@ def test_forecast_rejects_invalid_input() -> None:
         forecast(noise=1.05)
     with pytest.raises(ValueError):
         price_factor(1, 1000, 1000)
+    with pytest.raises(ValueError):
+        price_factor(10**1000, 50, 1.5)
+    with pytest.raises(ValueError):
+        forecast(base_demand=10**1000)

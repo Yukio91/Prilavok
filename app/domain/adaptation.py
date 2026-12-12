@@ -6,7 +6,7 @@ import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from app.domain.demand import FACTORS, clamp_weight
+from app.domain.demand import FACTORS, clamp_weight, finite_float
 
 EMA_ALPHA = 0.15
 MIN_LOG_FACTOR = 0.04
@@ -34,17 +34,15 @@ class WeightUpdate:
 
 
 def _validate_units(actual_units: int, forecast_units: int) -> None:
-    actual = float(actual_units)
-    forecast = float(forecast_units)
-    if not math.isfinite(actual) or not math.isfinite(forecast):
-        raise ValueError("units must be finite")
+    actual = finite_float(actual_units, "actual units")
+    forecast = finite_float(forecast_units, "forecast units")
     if actual < 0 or forecast < 0:
         raise ValueError("units must be non-negative")
 
 
 def _log_factor(factor_value: float) -> float:
-    value = float(factor_value)
-    if not math.isfinite(value) or value <= 0:
+    value = finite_float(factor_value, "factor value")
+    if value <= 0:
         raise ValueError("factor value must be positive and finite")
     return math.log(value)
 
@@ -102,7 +100,7 @@ def adapt_weights(
 
     informative: list[tuple[str, float, float]] = []
     for factor in FACTORS:
-        factor_value = float(factors.get(factor, 1.0))
+        factor_value = finite_float(factors.get(factor, 1.0), f"factor {factor!r}")
         log_factor = _log_factor(factor_value)
         if abs(log_factor) >= MIN_LOG_FACTOR:
             informative.append((factor, factor_value, log_factor))
@@ -155,10 +153,8 @@ def apply_updates(
 
 def error_percent(actual_units: int, forecast_units: int) -> float:
     """Signed forecast error in percent; a zero forecast is not comparable."""
-    actual = float(actual_units)
-    forecast = float(forecast_units)
-    if not math.isfinite(actual) or not math.isfinite(forecast):
-        raise ValueError("units must be finite")
+    actual = finite_float(actual_units, "actual units")
+    forecast = finite_float(forecast_units, "forecast units")
     if actual < 0 or forecast <= 0:
         raise ValueError("actual must be non-negative and forecast must be positive")
     return (actual - forecast) / forecast * 100.0
@@ -187,9 +183,9 @@ def format_reason(
     forecast_units: int,
 ) -> str:
     """Human-readable explanation of why a weight moved."""
-    unit_value = unit.strip()
-    if not unit_value:
+    if not isinstance(unit, str) or not unit.strip():
         raise ValueError("unit must not be empty")
+    unit_value = unit.strip()
 
     delta = error_percent(actual_units, forecast_units)
     cause = "часть отклонения" if update.shared else "отклонение"

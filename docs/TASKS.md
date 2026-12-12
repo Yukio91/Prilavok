@@ -22,7 +22,7 @@
 | T05 | `seed.sql` + демо-сид трёх сыгранных дней | P0 | done | `feat/T05-demo-seed` |
 | T06 | `domain/demand.py`: факторы, прогноз, шум, тесты | P0 | done | `feat/T06-demand` |
 | T07 | `domain/adaptation.py`: EMA α=0.15, причины, история, тесты | P0 | done | `feat/T07-adaptation` |
-| T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | todo | — |
+| T08 | `domain/simulation.py` + транзакция дня + отчёт, тесты | P0 | doing | `feat/T08-simulation` |
 | T09 | Автозаказ и автопромо по правилам, тесты | P0 | todo | — |
 | T10 | Прогрессия: магазин, вторая точка, ассортимент, тесты | P0 | todo | — |
 
@@ -47,9 +47,9 @@
 
 ## Критерии приёмки текущего шага
 
-- `uvicorn app.main:app` запускается без ошибок.
-- `GET /health` возвращает `{"status":"ok"}`.
-- `GET /` отдаёт русскую заглушку с названием «Прилавок».
+- `simulate_day` считает прогноз и факт через общий `DemandBreakdown`.
+- `close_day` одной транзакцией пишет продажи, остатки, кассу, веса и события.
+- Вечерний отчёт сохраняется в `days`/`sales` и читается `get_day_report`.
+- Демо-сид использует ту же формулу спроса, что и игра.
 - `python scripts/gate.py` печатает `GATE PASSED`.
-- `render.yaml` описывает free native Python сервис с health check.
-- Нет секретов, npm, ORM и внешних API.
+- Экраны дня и отчёта — следующие задачи, T08 их не добавляет.
