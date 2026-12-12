@@ -84,7 +84,12 @@
           <h2>Полки и прогноз</h2>
           <p class="panel-sub">{{ view.totals.sku_count }} SKU · {{ view.totals.stock_units }} единиц · {{ view.totals.promo_count }} промо</p>
         </div>
-        <span class="badge badge-neutral">{{ view.totals.forecast_units }} ед. спроса</span>
+        <div class="panel-actions">
+          <span class="badge badge-neutral">{{ view.totals.forecast_units }} ед. спроса</span>
+          {% if view.open_day %}
+          <a class="panel-link" href="/manage">Управление полками →</a>
+          {% endif %}
+        </div>
       </header>
 
       <div class="table-wrap">

@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}Управление · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Управление полками</h1>
+    <p class="lead">
+      {% if view.can_edit %}
+      Закупайте товар, меняйте цены и ставьте промо. Каждое действие сразу
+      меняет кассу, прогноз и журнал — без отдельного сохранения.
+      {% else %}
+      День закрыт. Полки доступны только для просмотра: закупка, цены и промо
+      вернутся с новым утром.
+      {% endif %}
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.season_label }}</span>
+      <span class="badge badge-neutral">Аренда {{ view.totals.rent|money }} ₽/день</span>
+      <span class="badge badge-neutral">{{ view.rows|length }} полок</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Касса</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.shell.cash|money }} ₽</strong>
+    {% if view.can_edit %}
+    <span class="head-note">Доступно на закупку: {{ view.totals.budget|money }} ₽</span>
+    {% else %}
+    <span class="head-note">Касса после закрытия дня</span>
+    {% endif %}
+    <div class="head-card-foot">
+      <span>{% if view.can_edit %}После резерва аренды{% else %}День закрыт{% endif %}</span>
+      <span>{{ view.totals.rent|money }} ₽/день</span>
+    </div>
+  </aside>
+</section>
+
+{% if not view.can_edit %}
+<section class="action-banner is-neutral" role="status">
+  <span class="action-kicker">Управление закрыто</span>
+  <strong>{{ view.closed_note }}</strong>
+  <p>Вернитесь на дашборд, чтобы посмотреть итог дня. Новое утро начнётся с закупки.</p>
+</section>
+{% endif %}
+
+{% if action %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Готово · день {{ view.shell.day }}</span>
+    <strong>{{ action.title }}</strong>
+    <p>{{ action.detail }}</p>
+  </div>
+  {% if action.amount is not none %}
+  <span class="action-amount {% if action.amount < 0 %}negative{% else %}positive{% endif %}">
+    {{ action.amount|signed_money }} ₽
+  </span>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Действие не выполнено</span>
+  <strong>{{ error }}</strong>
+  <p>Числа на экране не изменились. Исправьте значение и попробуйте снова.</p>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Показатели управления">
+  <article class="kpi-card">
+    <span class="kpi-label">Касса</span>
+    <strong class="kpi-value">{{ view.totals.cash|money }} ₽</strong>
+    <span class="kpi-note">Свободно после аренды: {{ view.totals.budget|money }} ₽</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Запас на полках</span>
+    <strong class="kpi-value">{{ view.totals.stock_units }} ед.</strong>
+    <span class="kpi-note">{{ view.totals.stock_cost|money }} ₽ по закупке · {{ view.totals.sku_count }} SKU</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Прогноз выручки</span>
+    <strong class="kpi-value">{{ view.totals.expected_revenue|money }} ₽</strong>
+    <span class="kpi-note">Маржа {{ view.totals.expected_gross|money }} ₽ · {{ view.totals.margin_percent }}%</span>
+  </article>
+
+  <article class="kpi-card {% if view.totals.low_stock_count > 0 %}is-alert{% else %}is-good{% endif %}">
+    <span class="kpi-label">Требуют закупки</span>
+    <strong class="kpi-value">{{ view.totals.low_stock_count }}</strong>
+    <span class="kpi-note">
+      {% if view.totals.low_stock_count > 0 %}
+      Не хватает {{ view.rows|sum(attribute='shortfall_units') }} ед. до прогноза
+      {% else %}
+      Прогноз покрыт полностью
+      {% endif %}
+    </span>
+  </article>
+</section>
+
+<div class="dashboard-grid manage-grid">
+  <div class="dashboard-main">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Полки</span>
+          <h2>Закупка, цены и промо</h2>
+          <p class="panel-sub">Изменения применяются сразу и попадают в журнал</p>
+        </div>
+        <span class="badge badge-neutral">{{ view.totals.promo_count }} промо</span>
+      </header>
+
+      <div class="table-wrap">
+        <table class="assortment manage-table">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              <th>Цена</th>
+              <th>Промо</th>
+              <th class="num">Остаток / прогноз</th>
+              <th>Закупка</th>
+              <th class="num">Выручка</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in view.rows %}
+            <tr id="listing-{{ row.listing_id }}" class="row-{{ row.status }}{% if action and action.listing_id == row.listing_id %} row-focus{% endif %}">
+              <td>
+                <span class="product">
+                  <strong>{{ row.name }}</strong>
+                  <small>{{ row.store_name }} · {{ row.sku }}</small>
+                </span>
+              </td>
+
+              <td>
+                {% if view.can_edit %}
+                <form class="inline-form" method="post" action="/manage/price">
+                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
+                  <input
+                    class="field field-price"
+                    type="number"
+                    name="price"
+                    value="{{ row.price }}"
+                    min="1"
+                    step="1"
+                    required
+                    aria-label="Цена: {{ row.name }}"
+                  >
+                  <button class="btn-small" type="submit">OK</button>
+                </form>
+                {% else %}
+                <strong>{{ row.price|money }} ₽</strong>
+                {% endif %}
+                <small class="cell-note">закупка {{ row.cost|money }} ₽</small>
+                <small class="cell-note {% if row.unit_margin < 0 %}negative{% endif %}">
+                  {% if row.promo_discount > 0 %}эффект. {{ row.effective_price|money }} ₽ · {% endif %}маржа {{ row.unit_margin|signed_money }} ₽ ({{ row.margin_percent }}%)
+                </small>
+              </td>
+
+              <td>
+                {% if view.can_edit %}
+                <form class="inline-form" method="post" action="/manage/promo">
+                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
+                  <select class="field field-promo" name="discount" aria-label="Промо: {{ row.name }}">
+                    {% for discount in (0, 5, 10, 15) %}
+                    <option value="{{ discount }}"{% if discount == row.promo_discount %} selected{% endif %}>
+                      {% if discount == 0 %}без промо{% else %}−{{ discount }}%{% endif %}
+                    </option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn-small" type="submit">OK</button>
+                </form>
+                {% else %}
+                {% if row.promo_discount > 0 %}
+                <span class="promo-tag">{{ row.promo_label }}</span>
+                {% else %}
+                <span class="muted">—</span>
+                {% endif %}
+                {% endif %}
+                <small class="cell-note">
+                  {% if row.promo_source == 'auto' %}автоматическая скидка{% elif row.promo_source == 'manual' %}ручная скидка{% else %}без скидки{% endif %}
+                </small>
+              </td>
+
+              <td class="num">
+                <strong>{{ row.stock_qty }}</strong> <small>{{ row.unit }}</small>
+                <span class="muted"> / </span>{{ row.forecast_units }}
+                <small class="cell-note">
+                  {% if row.stock_days is not none %}
+                  хватит {{ '%.1f'|format(row.stock_days)|replace('.', ',') }} дн.
+                  {% else %}
+                  прогноза пока нет
+                  {% endif %}
+                </small>
+              </td>
+
+              <td>
+                {% if view.can_edit %}
+                <form class="inline-form" method="post" action="/manage/purchase">
+                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
+                  <input
+                    class="field field-qty"
+                    type="number"
+                    name="qty"
+                    value="{{ row.recommended_qty if row.recommended_qty > 0 else 1 }}"
+                    min="1"
+                    step="1"
+                    required
+                    aria-label="Количество: {{ row.name }}"
+                  >
+                  <button class="btn-small btn-buy" type="submit">Купить</button>
+                </form>
+                <small class="cell-note">
+                  {% if row.recommended_qty > 0 %}
+                  до прогноза: {{ row.recommended_qty }} {{ row.unit }}
+                  {% else %}
+                  прогноз уже покрыт
+                  {% endif %}
+                </small>
+                {% else %}
+                <span class="muted">—</span>
+                {% endif %}
+              </td>
+
+              <td class="num">
+                <strong>{{ row.expected_revenue|money }} ₽</strong>
+                <small class="cell-note">
+                  {{ row.expected_units }} из {{ row.forecast_units }} {{ row.unit }}
+                </small>
+              </td>
+
+              <td>
+                <span class="status status-{{ row.status }}">{{ row.status_label }}</span>
+                {% if row.status_note %}
+                <small class="status-note">{{ row.status_note }}</small>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td>Итого</td>
+              <td>{{ view.totals.sku_count }} SKU</td>
+              <td>{{ view.totals.promo_count }}</td>
+              <td class="num">{{ view.totals.stock_units }} ед. / {{ view.totals.forecast_units }}</td>
+              <td></td>
+              <td class="num">{{ view.totals.expected_revenue|money }} ₽</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <footer class="panel-foot">
+        Закупка списывает деньги сразу и резервирует аренду
+        {{ view.totals.rent|money }} ₽/день. Цена и промо меняют прогноз
+        следующего расчёта, но не текущий остаток.
+      </footer>
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Правила</span>
+          <h2>Как это работает</h2>
+        </div>
+      </header>
+      <div class="panel-body rules-list">
+        <article class="rule">
+          <strong>Закупка</strong>
+          <p>Добавляет остаток и списывает деньги. Купить можно только на свободные деньги после аренды.</p>
+        </article>
+        <article class="rule">
+          <strong>Цена</strong>
+          <p>Меняет базовую цену полки. Скидка сохраняется, а маржа и прогноз пересчитываются сразу.</p>
+        </article>
+        <article class="rule">
+          <strong>Промо</strong>
+          <p>Ручная скидка 5, 10 или 15% заменяет автоматическую и держится до снятия или конца дня.</p>
+        </article>
+        <p class="hint">Вечером полки закрыты: новый день начнётся с новой закупки.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Журнал</span>
+          <h2>Последние действия</h2>
+        </div>
+        <span class="badge badge-neutral">лента</span>
+      </header>
+
+      {% if view.events %}
+      <div class="timeline timeline-compact">
+        {% for event in view.events %}
+        <article class="event">
+          <span class="event-day">День {{ event.day }}</span>
+          <div class="event-body">
+            <div class="event-top">
+              <span class="event-kind kind-{{ event.kind }}">{{ event.kind_label }}</span>
+              <strong>{{ event.title }}</strong>
+            </div>
+            {% if event.detail %}
+            <p class="event-detail">{{ event.detail }}</p>
+            {% endif %}
+          </div>
+          {% if event.amount is not none %}
+          <span class="event-amount {% if event.amount < 0 %}negative{% elif event.amount > 0 %}positive{% endif %}">
+            {{ event.amount|signed_money }} ₽
+          </span>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty-note">Событий пока нет.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

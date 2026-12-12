@@ -211,7 +211,10 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert "−10%" in text
     assert "ещё 10 071 ₽" in text
     assert "Управление" in text
-    assert 'href="/manage"' not in text
+    assert 'href="/manage"' in text
+    assert 'href="/report"' not in text
+    assert 'href="/model"' not in text
+    assert 'href="/journal"' not in text
     assert "Каркас запущен" not in text
 
 
