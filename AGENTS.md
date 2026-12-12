@@ -16,6 +16,8 @@ Deployment: Render, free plan, native Python.
 - Picks a task from `docs/TASKS.md`, moves it to `doing`, creates a `feat/Txx-slug` branch.
 - Writes code, tests, and updates documentation.
 - Runs `python scripts/gate.py` until it is green.
+- Launches the Reviewer as a separate subagent call and records the returned
+  session ID in `docs/ai/REVIEWS.md`.
 - Does not merge their own work.
 
 ### Reviewer
@@ -29,9 +31,13 @@ Deployment: Render, free plan, native Python.
 1. `todo` → `doing`, branch `feat/Txx-slug`.
 2. Implementation + tests + `docs/TASKS.md` update.
 3. `python scripts/gate.py` → `GATE PASSED`.
-4. Review by a separate agent/session.
-5. Merge into `main`, set status to `done`.
-6. Write a short session export to `docs/ai/` and update `docs/ai/INDEX.md`.
+4. Launch the Reviewer as a separate subagent; record the branch, commit, and
+   returned `ses_...` session ID in `docs/ai/REVIEWS.md`, then set the task to `review`.
+5. `python scripts/gate.py` again: the review guard must see the session ID.
+6. Reviewer returns `APPROVE` or `CHANGES REQUESTED`; record the verdict in
+   `docs/ai/REVIEWS.md`. Changes go back to `doing`.
+7. Merge into `main`, set status to `done`, keep the approved review row.
+8. Write a short session export to `docs/ai/` and update `docs/ai/INDEX.md`.
 
 Exception: the initial bootstrap commit may go directly to `main` so the
 repository does not start from an empty branch.
@@ -46,6 +52,8 @@ repository does not start from an empty branch.
 - Game state lives only in SQLite, never in process memory.
 - Never commit `.venv/`, `data/*.db`, caches, or secrets.
 - Every user action leaves a trace in the operations journal.
+- A review claim is valid only with a real Reviewer subagent session ID in
+  `docs/ai/REVIEWS.md`. Never report "sent to review" before the call returns one.
 
 ## Definition of Done
 
@@ -55,3 +63,4 @@ repository does not start from an empty branch.
 - The UI action produces a visible result: numbers, a journal entry, and an explanation.
 - State survives a process restart (within the available SQLite lifetime).
 - `docs/TASKS.md` is updated, and README is updated when needed.
+- `docs/ai/REVIEWS.md` contains an approved row with the Reviewer session ID.

@@ -1,0 +1,19 @@
+# Журнал ревью
+
+Каждая задача в статусе `review` или `done` обязана иметь строку в этой таблице.
+`Session` — идентификатор субагента-ревьюера, который вернул вызов `subagent`.
+Без реального `ses_...` задача не считается отправленной на ревью.
+
+`pending` — ревью запущено, вердикта ещё нет. `changes` — вернули на доработку.
+`approved` — ревьюер разрешил merge. `legacy` — задачи до введения проверки
+(T01–T06), для них идентификатор сессии не сохранился.
+
+| Task | Branch | Commit | Session | Status | Verdict | Date |
+|---|---|---|---|---|---|---|
+| T01 | main | — | — | legacy | legacy | 2026-12-12 |
+| T02 | main | — | — | legacy | legacy | 2026-12-12 |
+| T03 | main | — | — | legacy | legacy | 2026-12-12 |
+| T04 | feat/T04-db-schema | — | — | legacy | legacy | 2026-12-12 |
+| T05 | feat/T05-demo-seed | — | — | legacy | legacy | 2026-12-12 |
+| T06 | feat/T06-demand | — | — | legacy | legacy | 2026-12-12 |
+| T07 | feat/T07-adaptation | 338e7c1 | ses_d95c7a301ffePqoD5dUOkvAgEH | pending | — | 2026-12-12 |
