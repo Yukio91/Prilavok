@@ -53,6 +53,10 @@ CREATE TABLE IF NOT EXISTS listings (
     promo_discount INTEGER NOT NULL DEFAULT 0 CHECK (promo_discount IN (0, 5, 10, 15)),
     promo_source TEXT CHECK (promo_source IN ('manual', 'auto') OR promo_source IS NULL),
     stock_qty INTEGER NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
+    CHECK (
+        (promo_discount = 0 AND promo_source IS NULL)
+        OR (promo_discount > 0 AND promo_source IS NOT NULL)
+    ),
     UNIQUE (store_id, product_id)
 );
 
@@ -81,7 +85,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_day ON days(status) WHERE status = 'o
 
 CREATE TABLE IF NOT EXISTS purchases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    day INTEGER NOT NULL,
+    day INTEGER NOT NULL REFERENCES days(day),
     store_id INTEGER NOT NULL REFERENCES stores(id),
     product_id INTEGER NOT NULL REFERENCES products(id),
     qty INTEGER NOT NULL CHECK (qty > 0),
@@ -93,7 +97,7 @@ CREATE TABLE IF NOT EXISTS purchases (
 
 CREATE TABLE IF NOT EXISTS sales (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    day INTEGER NOT NULL,
+    day INTEGER NOT NULL REFERENCES days(day),
     store_id INTEGER NOT NULL REFERENCES stores(id),
     product_id INTEGER NOT NULL REFERENCES products(id),
     price INTEGER NOT NULL CHECK (price > 0),
@@ -118,6 +122,7 @@ CREATE TABLE IF NOT EXISTS weights (
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     day INTEGER NOT NULL CHECK (day >= 1),
+    store_id INTEGER REFERENCES stores(id),
     kind TEXT NOT NULL,
     title TEXT NOT NULL,
     detail TEXT NOT NULL DEFAULT '',
@@ -130,7 +135,13 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sales_day ON sales(day);
+CREATE INDEX IF NOT EXISTS idx_sales_store ON sales(store_id);
+CREATE INDEX IF NOT EXISTS idx_sales_product ON sales(product_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_day ON purchases(day);
+CREATE INDEX IF NOT EXISTS idx_purchases_store ON purchases(store_id);
+CREATE INDEX IF NOT EXISTS idx_purchases_product ON purchases(product_id);
+CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_id);
 CREATE INDEX IF NOT EXISTS idx_events_day ON events(day DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind);
 CREATE INDEX IF NOT EXISTS idx_events_product ON events(product_id);
+CREATE INDEX IF NOT EXISTS idx_events_store ON events(store_id);
