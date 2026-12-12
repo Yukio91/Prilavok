@@ -1,0 +1,48 @@
+"""Prilavok web application entry point."""
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    application = FastAPI(
+        title="Prilavok",
+        description="От ларька до торговой сети",
+        docs_url=None,
+        redoc_url=None,
+    )
+    application.mount(
+        "/static",
+        StaticFiles(directory=BASE_DIR / "static"),
+        name="static",
+    )
+    templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+    @application.get("/health", tags=["system"])
+    def health() -> dict[str, str]:
+        """Liveness probe used by Render and local checks."""
+        return {"status": "ok"}
+
+    @application.get("/", response_class=HTMLResponse, tags=["pages"])
+    def index(request: Request) -> HTMLResponse:
+        """Render the bootstrap landing page."""
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": "0.1.0",
+            },
+        )
+
+    return application
+
+
+app = create_app()

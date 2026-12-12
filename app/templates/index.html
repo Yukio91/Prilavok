@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ project_name }} — от ларька до торговой сети</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">П</span>
+      <span>
+        <strong>{{ project_name }}</strong>
+        <small>от ларька до торговой сети</small>
+      </span>
+    </a>
+    <span class="badge badge-neutral">скелет · v{{ app_version }}</span>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Каркас запущен</p>
+        <h1>Один день.<br>Один прилавок.<br><em>Одна большая сеть.</em></h1>
+        <p class="lead">
+          Закупайте товар, назначайте цены, включайте промо и автоматизацию.
+          Вечером — отчёт, утром — новые решения. Модель спроса учится на каждом дне.
+        </p>
+        <div class="actions">
+          <a class="button button-primary" href="/health">Проверить /health</a>
+          <a class="button button-ghost" href="https://render.com" target="_blank" rel="noreferrer">
+            Render-ready
+          </a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="hero-card-head">
+          <span class="status-dot"></span>
+          <span>Сервис работает</span>
+          <code>200 OK</code>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Стек</dt>
+            <dd>FastAPI · Jinja2 · HTMX</dd>
+          </div>
+          <div>
+            <dt>Состояние</dt>
+            <dd>SQLite, следующий шаг</dd>
+          </div>
+          <div>
+            <dt>Цикл</dt>
+            <dd>утро → день → отчёт</dd>
+          </div>
+          <div>
+            <dt>Цель</dt>
+            <dd>ларёк → магазин → сеть</dd>
+          </div>
+        </dl>
+        <div class="progress-preview" aria-hidden="true">
+          <span class="progress-step is-active">Ларёк</span>
+          <span class="progress-line"></span>
+          <span class="progress-step">Магазин</span>
+          <span class="progress-line"></span>
+          <span class="progress-step">Сеть</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards">
+      <article class="card">
+        <span class="card-kicker">Шаг 1</span>
+        <h2>База и сид</h2>
+        <p>Схема SQLite, каталог, точки, остатки и заполненный демо-день.</p>
+        <span class="pill">T04–T05</span>
+      </article>
+      <article class="card">
+        <span class="card-kicker">Шаг 2</span>
+        <h2>Модель спроса</h2>
+        <p>Цена, сезонность, промо и наличие. Веса 0.2–2.0 и EMA α = 0.15.</p>
+        <span class="pill">T06–T07</span>
+      </article>
+      <article class="card">
+        <span class="card-kicker">Шаг 3</span>
+        <h2>День и отчёт</h2>
+        <p>Закупка, продажи, упущенные продажи, маржа и журнал операций.</p>
+        <span class="pill">T08–T15</span>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <span>Prilavok · локальный скелет</span>
+      <span>Следующий шаг — <strong>T04: schema.sql и SQLite</strong></span>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Render Blueprint: free native Python service.
+# SQLite is ephemeral on the free plan; the app re-seeds on cold start.
+services:
+  - type: web
+    name: prilavok
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: PYTHONUNBUFFERED
+        value: "1"
