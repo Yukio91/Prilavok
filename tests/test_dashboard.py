@@ -87,7 +87,7 @@ def test_demo_dashboard_matches_the_morning_state(demo_db: Path) -> None:
     assert totals.risk_revenue == 743
     assert totals.rent == 150
     assert totals.expected_net == 1_821
-    assert totals.cash_after_day == 21_750
+    assert totals.cash_after_day == 24_961
     assert totals.margin_percent == 38
 
     assert len(view.products) == 8
@@ -197,6 +197,17 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert "Кофе в зёрнах 250 г" in text
     assert "нет в наличии" in text
     assert "Шоколад молочный" in text
+    for name in (
+        "Хлеб «Кирпичик»",
+        "Молоко 1 л",
+        "Яйца 10 шт",
+        "Кофе в зёрнах 250 г",
+        "Чай чёрный 25 пак.",
+        "Вода 0,5 л",
+        "Шоколад молочный",
+        "Салфетки бумажные",
+    ):
+        assert name in text
     assert "−10%" in text
     assert "ещё 10 071 ₽" in text
     assert "Управление" in text
@@ -219,7 +230,7 @@ def test_shop_upgrade_refreshes_the_dashboard(demo_db: Path) -> None:
     assert view.totals.expected_revenue == 5_332
     assert view.totals.expected_gross == 2_031
     assert view.totals.expected_net == 1_681
-    assert view.totals.cash_after_day == 31_681
+    assert view.totals.cash_after_day == 34_982
     assert view.totals.low_stock_count == 11
     assert view.totals.out_of_stock_count == 5
     assert view.progress.target_title == "Вторая точка"
@@ -274,12 +285,26 @@ def test_second_point_dashboard_aggregates_stores(demo_db: Path) -> None:
     assert view.totals.expected_revenue == 5_332
     assert view.totals.expected_gross == 2_031
     assert view.totals.expected_net == 1_431
-    assert view.totals.cash_after_day == 101_431
+    assert view.totals.cash_after_day == 104_732
     assert view.totals.low_stock_count == 16
     assert view.totals.out_of_stock_count == 9
+    assert view.totals.promo_count == 1
 
     assert view.events[0].title == "Вторая точка открыта"
     assert view.events[0].day == 7
+
+    application = create_app(demo_db)
+    client = TestClient(application)
+    response = client.get("/")
+
+    assert response.status_code == 200
+    text = response.text
+    assert "Сеть из 2 точек" in text
+    assert "Максимальный уровень: сеть из двух точек." in text
+    assert "80–89 ₽" in text
+    assert "трафик ×1,6" in text
+    assert "трафик ×0,8" in text
+    assert "трёх точек" not in text
 
 
 def test_evening_dashboard_shows_the_closed_day(demo_db: Path) -> None:
@@ -303,6 +328,9 @@ def test_evening_dashboard_shows_the_closed_day(demo_db: Path) -> None:
     assert response.status_code == 200
     assert "Вечер" in response.text
     assert "День закрыт" in response.text
+    assert "Итог дня:" in response.text
+    assert f"После дня {report.day}" in response.text
+    assert "Вчера:" not in response.text
 
 
 def test_missing_game_is_rejected(tmp_path: Path) -> None:
@@ -318,6 +346,14 @@ def test_no_active_stores_is_rejected(demo_db: Path) -> None:
         conn.execute("UPDATE stores SET is_active = 0")
 
     with pytest.raises(DashboardStateError, match="no active stores"):
+        load_dashboard(demo_db)
+
+
+def test_no_active_listings_is_rejected(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("DELETE FROM listings")
+
+    with pytest.raises(DashboardStateError, match="no active listings"):
         load_dashboard(demo_db)
 
 

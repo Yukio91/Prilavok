@@ -20,4 +20,4 @@
 | T08 | feat/T08-simulation | 860426d | ses_d95813603ffetdYPa3PaSy4Hua | approved | APPROVE | 2026-12-12 |
 | T09 | feat/T09-automation | 5e64413 | ses_d953e610fffeB2QnmkZ07KlZv0 | approved | APPROVE | 2026-12-12 |
 | T10 | feat/T10-progression | 832ac1f | ses_d9522eb50ffekkq0WZGdo2hupc | approved | APPROVE | 2026-12-12 |
-| T11 | feat/T11-dashboard | 9c8459f | ses_d94f9360dffeIdB3waYuIPxwps | pending | — | 2026-12-12 |
+| T11 | feat/T11-dashboard | 9c8459f | ses_d94f9360dffeIdB3waYuIPxwps | changes | CHANGES REQUESTED | 2026-12-12 |

@@ -546,7 +546,7 @@ def _build_totals(
         expected_units=sum(item.expected_units for item in computed),
         expected_revenue=expected_revenue,
         expected_gross=expected_gross,
-        promo_count=sum(1 for item in computed if item.promo_discount > 0),
+        promo_count=sum(1 for product in products if product.has_promo),
         low_stock_count=sum(1 for item in products if item.stock_status != "ok"),
         out_of_stock_count=sum(
             1 for item in products if item.stock_status == "out"
@@ -555,7 +555,7 @@ def _build_totals(
         risk_revenue=sum(item.risk_revenue for item in products),
         rent=rent,
         expected_net=expected_net,
-        cash_after_day=cash + expected_net,
+        cash_after_day=cash + expected_revenue - rent,
         margin_percent=margin_percent,
     )
 
@@ -616,7 +616,7 @@ def _build_progress(*, level: int, day: int, cash: int) -> ProgressView:
             cash_left=0,
             day_percent=100,
             cash_percent=100,
-            perk="Максимальный уровень: сеть из трёх точек.",
+            perk="Максимальный уровень: сеть из двух точек.",
         )
 
     rule = LEVEL_RULES[level]

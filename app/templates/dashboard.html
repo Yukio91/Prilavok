@@ -17,7 +17,7 @@
       {% endif %}
     </p>
     <div class="head-badges">
-      <span class="badge badge-green">Сезон ×{{ '%g'|format(view.season_factor) }}</span>
+      <span class="badge badge-green">Сезон ×{{ '%g'|format(view.season_factor)|replace('.', ',') }}</span>
       <span class="badge badge-neutral">Аренда {{ view.totals.rent|money }} ₽/день</span>
       <span class="badge badge-neutral">{{ view.totals.promo_count }} промо</span>
     </div>
@@ -30,12 +30,12 @@
     </div>
     <strong class="head-cash">{{ view.shell.cash|money }} ₽</strong>
     {% if view.yesterday %}
-    <span class="head-note">Вчера: {{ view.yesterday.net_profit|signed_money }} ₽ чистой прибыли</span>
+    <span class="head-note">{{ view.yesterday_title }}: {{ view.yesterday.net_profit|signed_money }} ₽ чистой прибыли</span>
     {% else %}
     <span class="head-note">Стартовый капитал</span>
     {% endif %}
     <div class="head-card-foot">
-      <span>{% if view.shell.day > 1 %}После дня {{ view.shell.day - 1 }}{% else %}Первый день{% endif %}</span>
+      <span>{% if view.yesterday %}После дня {{ view.yesterday.day }}{% else %}Первый день{% endif %}</span>
       <span>{{ view.shell.level_label }}</span>
     </div>
   </aside>
@@ -110,19 +110,18 @@
                 </span>
               </td>
               <td>
-                {% if product.price_min == product.price_max %}
+                {% if product.effective_price_min == product.effective_price_max %}
+                <strong>{{ product.effective_price_min|money }} ₽</strong>
                   {% if product.has_promo %}
-                  <strong>{{ product.effective_price_min|money }} ₽</strong>
-                  <s>{{ product.price_min|money }} ₽</s>
-                  {% else %}
-                  <strong>{{ product.price_min|money }} ₽</strong>
+                  <s>
+                    {% if product.price_min == product.price_max %}{{ product.price_min|money }}
+                    {% else %}от {{ product.price_min|money }}{% endif %} ₽
+                  </s>
                   {% endif %}
                 {% else %}
+                <strong>{{ product.effective_price_min|money }}–{{ product.effective_price_max|money }} ₽</strong>
                   {% if product.has_promo %}
-                  <strong>{{ product.effective_price_min|money }}–{{ product.effective_price_max|money }} ₽</strong>
                   <s>от {{ product.price_min|money }} ₽</s>
-                  {% else %}
-                  <strong>от {{ product.price_min|money }} ₽</strong>
                   {% endif %}
                 {% endif %}
               </td>
@@ -173,7 +172,7 @@
           <span class="card-kicker">Журнал</span>
           <h2>Последние события</h2>
         </div>
-        <span class="badge badge-neutral">день {{ view.shell.day }}</span>
+        <span class="badge badge-neutral">лента</span>
       </header>
 
       {% if view.events %}
@@ -270,7 +269,7 @@
         <article class="store-row">
           <div class="store-main">
             <strong>{{ store.name }}</strong>
-            <span>{{ store.kind_label }} · трафик ×{{ '%g'|format(store.traffic) }}</span>
+            <span>{{ store.kind_label }} · трафик ×{{ '%g'|format(store.traffic)|replace('.', ',') }}</span>
           </div>
           <div class="store-side">
             <strong>{{ store.rent|money }} ₽<small>/день</small></strong>
@@ -297,7 +296,7 @@
           </div>
           <div>
             <dt>Множитель</dt>
-            <dd>×{{ '%.2f'|format(view.season_factor) }}</dd>
+            <dd>×{{ '%.2f'|format(view.season_factor)|replace('.', ',') }}</dd>
           </div>
           <div>
             <dt>Полки</dt>
