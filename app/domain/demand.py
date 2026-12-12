@@ -29,19 +29,24 @@ class DemandBreakdown:
 def clamp_weight(value: float) -> float:
     """Keep learned factor strengths inside the supported range."""
     number = float(value)
-    if math.isnan(number):
-        raise ValueError("weight must be a number")
+    if not math.isfinite(number):
+        raise ValueError("weight must be a finite number")
     return min(WEIGHT_MAX, max(WEIGHT_MIN, number))
 
 
 def price_factor(effective_price: int, ref_price: int, elasticity: float) -> float:
     """Demand multiplier from the price relative to the reference price."""
-    if effective_price <= 0 or ref_price <= 0:
+    price = float(effective_price)
+    reference = float(ref_price)
+    power = float(elasticity)
+    if not math.isfinite(price) or not math.isfinite(reference):
+        raise ValueError("prices must be finite")
+    if price <= 0 or reference <= 0:
         raise ValueError("prices must be positive")
-    if elasticity < 0:
-        raise ValueError("elasticity must be non-negative")
+    if not math.isfinite(power) or power < 0:
+        raise ValueError("elasticity must be non-negative and finite")
     try:
-        value = (effective_price / ref_price) ** (-elasticity)
+        value = (price / reference) ** (-power)
     except OverflowError as exc:
         raise ValueError("price factor is out of range") from exc
     if not math.isfinite(value):
@@ -51,9 +56,10 @@ def price_factor(effective_price: int, ref_price: int, elasticity: float) -> flo
 
 def season_multiplier(value: float) -> float:
     """Pass a calendar season multiplier through with validation."""
-    if value <= 0:
-        raise ValueError("season factor must be positive")
-    return float(value)
+    number = float(value)
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError("season factor must be positive and finite")
+    return number
 
 
 def promo_factor(discount: int) -> float:
@@ -65,14 +71,18 @@ def promo_factor(discount: int) -> float:
 
 def availability_factor(stock_qty: int, expected_units: float) -> float:
     """Scale demand by shelf coverage, from the floor to full stock."""
-    if stock_qty < 0:
+    stock = float(stock_qty)
+    expected = float(expected_units)
+    if not math.isfinite(stock) or not math.isfinite(expected):
+        raise ValueError("stock and expected units must be finite")
+    if stock < 0:
         raise ValueError("stock must be non-negative")
-    if expected_units < 0:
+    if expected < 0:
         raise ValueError("expected units must be non-negative")
-    if expected_units == 0:
+    if expected == 0:
         return 1.0
 
-    coverage = min(1.0, stock_qty / expected_units)
+    coverage = min(1.0, stock / expected)
     return AVAILABILITY_FLOOR + (1.0 - AVAILABILITY_FLOOR) * coverage
 
 
@@ -84,8 +94,8 @@ def weighted_multiplier(
     multiplier = 1.0
     for name in FACTORS:
         value = float(factors.get(name, 1.0))
-        if value <= 0:
-            raise ValueError(f"factor {name!r} must be positive")
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"factor {name!r} must be positive and finite")
         weight = clamp_weight(weights.get(name, 1.0))
         multiplier *= value**weight
         if not math.isfinite(multiplier):
@@ -103,9 +113,10 @@ def daily_noise(sku: str, day: int) -> float:
 
 def round_units(value: float) -> int:
     """Round non-negative demand half up to whole units."""
-    if value < 0:
-        raise ValueError("units must be non-negative")
-    return int(math.floor(value + 0.5))
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        raise ValueError("units must be finite and non-negative")
+    return int(math.floor(number + 0.5))
 
 
 def validate_noise(noise: float) -> float:
@@ -134,21 +145,28 @@ def demand_breakdown(
     is measured against seasonal baseline traffic, so the same factor values
     can drive both the forecast and the simulated actual demand.
     """
-    if base_demand < 0:
+    base = float(base_demand)
+    traffic_value = float(traffic)
+    stock = float(stock_qty)
+    if not math.isfinite(base) or not math.isfinite(traffic_value):
+        raise ValueError("base demand and traffic must be finite")
+    if not math.isfinite(stock):
+        raise ValueError("stock must be finite")
+    if base < 0:
         raise ValueError("base demand must be non-negative")
-    if traffic <= 0:
+    if traffic_value <= 0:
         raise ValueError("traffic must be positive")
-    if stock_qty < 0:
+    if stock < 0:
         raise ValueError("stock must be non-negative")
 
-    base_units = base_demand * traffic
+    base_units = base * traffic_value
     factors = {
         "price": price_factor(effective_price, ref_price, elasticity),
         "season": season_multiplier(season_factor),
         "promo": promo_factor(promo_discount),
     }
     factors["availability"] = availability_factor(
-        stock_qty, base_units * factors["season"]
+        stock, base_units * factors["season"]
     )
 
     expected_units = base_units * weighted_multiplier(factors, weights)

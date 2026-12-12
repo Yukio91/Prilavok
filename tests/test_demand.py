@@ -59,6 +59,14 @@ def test_price_factor_rejects_invalid_input() -> None:
         price_factor(50, 0, 1.5)
     with pytest.raises(ValueError):
         price_factor(50, 50, -1.0)
+    with pytest.raises(ValueError):
+        price_factor(50, 50, float("nan"))
+    with pytest.raises(ValueError):
+        price_factor(50, 50, float("inf"))
+    with pytest.raises(ValueError):
+        price_factor(float("nan"), 50, 1.5)
+    with pytest.raises(ValueError):
+        price_factor(50, float("inf"), 1.5)
 
 
 def test_season_multiplier_passes_value_through() -> None:
@@ -66,6 +74,10 @@ def test_season_multiplier_passes_value_through() -> None:
     assert season_multiplier(1.05) == pytest.approx(1.05)
     with pytest.raises(ValueError):
         season_multiplier(0)
+    with pytest.raises(ValueError):
+        season_multiplier(float("nan"))
+    with pytest.raises(ValueError):
+        season_multiplier(float("inf"))
 
 
 def test_promo_factor_matches_discount() -> None:
@@ -92,6 +104,18 @@ def test_availability_factor_rejects_invalid_input() -> None:
         availability_factor(-1, 10)
     with pytest.raises(ValueError):
         availability_factor(1, -1)
+    with pytest.raises(ValueError):
+        availability_factor(float("nan"), 10)
+    with pytest.raises(ValueError):
+        availability_factor(1, float("nan"))
+    with pytest.raises(ValueError):
+        availability_factor(1, float("inf"))
+
+
+def test_availability_uses_seasonal_baseline() -> None:
+    # Season 2.0 doubles the expected baseline, so stock 10 is only half coverage.
+    assert forecast(season_factor=2.0, stock_qty=10) == 12
+    assert forecast(season_factor=2.0, stock_qty=20) == 20
 
 
 def test_clamp_weight_enforces_range() -> None:
@@ -100,6 +124,10 @@ def test_clamp_weight_enforces_range() -> None:
     assert clamp_weight(99) == WEIGHT_MAX
     with pytest.raises(ValueError):
         clamp_weight(float("nan"))
+    with pytest.raises(ValueError):
+        clamp_weight(float("inf"))
+    with pytest.raises(ValueError):
+        clamp_weight(float("-inf"))
 
 
 def test_weighted_multiplier_applies_exponents() -> None:
@@ -118,6 +146,8 @@ def test_weighted_multiplier_applies_exponents() -> None:
 def test_weighted_multiplier_rejects_non_positive_factor() -> None:
     with pytest.raises(ValueError):
         weighted_multiplier({"price": 0.0}, BASE_WEIGHTS)
+    with pytest.raises(ValueError):
+        weighted_multiplier({"price": float("nan")}, BASE_WEIGHTS)
 
 
 def test_baseline_forecast() -> None:
@@ -186,6 +216,10 @@ def test_round_units_uses_half_up() -> None:
     assert forecast(base_demand=10.5) == 11
     with pytest.raises(ValueError):
         round_units(-1)
+    with pytest.raises(ValueError):
+        round_units(float("nan"))
+    with pytest.raises(ValueError):
+        round_units(float("inf"))
 
 
 def test_demand_breakdown_shares_factors_with_actual_demand() -> None:
@@ -239,9 +273,17 @@ def test_forecast_rejects_invalid_input() -> None:
     with pytest.raises(ValueError):
         forecast(base_demand=-1)
     with pytest.raises(ValueError):
+        forecast(base_demand=float("nan"))
+    with pytest.raises(ValueError):
         forecast(traffic=0)
     with pytest.raises(ValueError):
+        forecast(traffic=float("nan"))
+    with pytest.raises(ValueError):
         forecast(stock_qty=-1)
+    with pytest.raises(ValueError):
+        forecast(stock_qty=float("nan"))
+    with pytest.raises(ValueError):
+        forecast(season_factor=float("nan"))
     with pytest.raises(ValueError):
         forecast(noise=0)
     with pytest.raises(ValueError):

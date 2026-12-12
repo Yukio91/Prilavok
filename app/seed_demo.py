@@ -354,6 +354,9 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         lost_revenue = 0
 
         for row in rows:
+            # The demo deliberately freezes the pre-T08 formula so the fixed
+            # demo figures in tests/test_seed.py stay stable. T08 replaces this
+            # block with demand_breakdown and demand_from_strengths.
             promo = 10 if day == 2 and row["sku"] == "CHOC" else 0
             effective_price = round(int(row["price"]) * (1 - promo / 100))
             price_factor = (effective_price / int(row["ref_price"])) ** (
