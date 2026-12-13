@@ -44,6 +44,15 @@ def set_open_day(db_path: Path, *, day: int, cash: int) -> None:
 
 def test_goal_latches_win_after_buying_the_network(demo_db: Path) -> None:
     set_open_day(demo_db, day=7, cash=120_000)
+    with connection(demo_db) as conn:
+        conn.execute(
+            """
+            UPDATE days
+            SET revenue = 70000, sold_units = 900,
+                net_profit = 30000, gross_profit = 31000
+            WHERE day = 1
+            """
+        )
 
     buy_progression(demo_db, level=2)
     result = buy_progression(demo_db, level=3)

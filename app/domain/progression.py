@@ -10,8 +10,14 @@ POINT_LEVEL = 3
 
 SHOP_MIN_DAY = 4
 SHOP_MIN_CASH = 30_000
+SHOP_MIN_REVENUE = 15_000
+SHOP_MIN_SOLD = 200
+SHOP_MIN_NET_PROFIT = 6_000
 POINT_MIN_DAY = 7
 POINT_MIN_CASH = 60_000
+POINT_MIN_REVENUE = 60_000
+POINT_MIN_SOLD = 800
+POINT_MIN_NET_PROFIT = 25_000
 
 SHOP_FEE = 5_000
 POINT_FEE = 15_000
@@ -145,6 +151,9 @@ class LevelRule:
     min_cash: int
     products: tuple[ProductTemplate, ...]
     fee: int = 0
+    min_revenue: int = 0
+    min_sold: int = 0
+    min_net_profit: int = 0
 
 
 LEVEL_RULES: dict[int, LevelRule] = {
@@ -154,6 +163,9 @@ LEVEL_RULES: dict[int, LevelRule] = {
         min_cash=SHOP_MIN_CASH,
         products=SHOP_PRODUCTS,
         fee=SHOP_FEE,
+        min_revenue=SHOP_MIN_REVENUE,
+        min_sold=SHOP_MIN_SOLD,
+        min_net_profit=SHOP_MIN_NET_PROFIT,
     ),
     2: LevelRule(
         next_level=POINT_LEVEL,
@@ -161,6 +173,9 @@ LEVEL_RULES: dict[int, LevelRule] = {
         min_cash=POINT_MIN_CASH,
         products=POINT_PRODUCTS,
         fee=POINT_FEE,
+        min_revenue=POINT_MIN_REVENUE,
+        min_sold=POINT_MIN_SOLD,
+        min_net_profit=POINT_MIN_NET_PROFIT,
     ),
 }
 
@@ -176,16 +191,27 @@ class ProgressionStep:
 
 @dataclass(frozen=True)
 class ProgressionPlan:
-    """All level-ups unlocked by the current day and cash."""
+    """All level-ups unlocked by the current day, cash, and trading totals."""
 
     level: int
     day: int
     cash: int
     steps: tuple[ProgressionStep, ...]
+    revenue: int = 0
+    sold: int = 0
+    net_profit: int = 0
 
 
-def plan_progression(*, level: int, day: int, cash: int) -> ProgressionPlan:
-    """Plan every level-up whose day and cash requirements are met.
+def plan_progression(
+    *,
+    level: int,
+    day: int,
+    cash: int,
+    revenue: int = 0,
+    sold: int = 0,
+    net_profit: int = 0,
+) -> ProgressionPlan:
+    """Plan every level-up whose day, cash, and trading requirements are met.
 
     The plan is pure: it does not touch the database and does not spend cash.
     A high cash balance can unlock several levels in one call, so the service
@@ -197,12 +223,25 @@ def plan_progression(*, level: int, day: int, cash: int) -> ProgressionPlan:
         raise ValueError("day must be a positive integer")
     if isinstance(cash, bool) or not isinstance(cash, int) or cash < 0:
         raise ValueError("cash must be a non-negative integer")
+    for name, value in (
+        ("revenue", revenue),
+        ("sold", sold),
+        ("net profit", net_profit),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
 
     current = level
     steps: list[ProgressionStep] = []
     while current in LEVEL_RULES:
         rule = LEVEL_RULES[current]
-        if day < rule.min_day or cash < rule.min_cash:
+        if (
+            day < rule.min_day
+            or cash < rule.min_cash
+            or revenue < rule.min_revenue
+            or sold < rule.min_sold
+            or net_profit < rule.min_net_profit
+        ):
             break
         steps.append(
             ProgressionStep(
@@ -213,4 +252,12 @@ def plan_progression(*, level: int, day: int, cash: int) -> ProgressionPlan:
         )
         current = rule.next_level
 
-    return ProgressionPlan(level=level, day=day, cash=cash, steps=tuple(steps))
+    return ProgressionPlan(
+        level=level,
+        day=day,
+        cash=cash,
+        steps=tuple(steps),
+        revenue=revenue,
+        sold=sold,
+        net_profit=net_profit,
+    )
