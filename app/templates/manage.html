@@ -106,164 +106,55 @@
 
 <div class="dashboard-grid manage-grid">
   <div class="dashboard-main">
-    <section class="panel">
+    <section class="panel shelf-filter-panel">
       <header class="panel-head">
         <div>
-          <span class="card-kicker">Полки</span>
-          <h2>Закупка, цены и промо</h2>
-          <p class="panel-sub">Изменения применяются сразу и попадают в журнал</p>
+          <span class="card-kicker">Поиск и фильтры</span>
+          <h2>Найти товар</h2>
+          <p class="panel-sub">Поиск по названию, SKU, категории и точке</p>
         </div>
-        <span class="badge badge-neutral">{{ view.totals.promo_count }} промо</span>
+        {% if view.query or view.store_id or view.status %}
+        <a class="panel-link" href="/manage">Сбросить всё</a>
+        {% endif %}
       </header>
-
-      <div class="table-wrap">
-        <table class="assortment manage-table">
-          <thead>
-            <tr>
-              <th>Товар</th>
-              <th>Цена</th>
-              <th>Промо</th>
-              <th class="num">Остаток / прогноз</th>
-              <th>Закупка</th>
-              <th class="num">Выручка</th>
-              <th>Статус</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in view.rows %}
-            <tr id="listing-{{ row.listing_id }}" class="row-{{ row.status }}{% if action and action.listing_id == row.listing_id %} row-focus{% endif %}">
-              <td>
-                <span class="product">
-                  <strong>{{ row.name }}</strong>
-                  <small>{{ row.store_name }} · {{ row.sku }}</small>
-                </span>
-              </td>
-
-              <td>
-                {% if view.can_edit %}
-                <form class="inline-form" method="post" action="/manage/price">
-                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
-                  <input
-                    class="field field-price"
-                    type="number"
-                    name="price"
-                    value="{{ row.price }}"
-                    min="1"
-                    step="1"
-                    required
-                    aria-label="Цена: {{ row.name }}"
-                  >
-                  <button class="btn-small" type="submit">OK</button>
-                </form>
-                {% else %}
-                <strong>{{ row.price|money }} ₽</strong>
-                {% endif %}
-                <small class="cell-note">закупка {{ row.cost|money }} ₽</small>
-                <small class="cell-note {% if row.unit_margin < 0 %}negative{% endif %}">
-                  {% if row.promo_discount > 0 %}эффект. {{ row.effective_price|money }} ₽ · {% endif %}маржа {{ row.unit_margin|signed_money }} ₽ ({{ row.margin_percent }}%)
-                </small>
-              </td>
-
-              <td>
-                {% if view.can_edit %}
-                <form class="inline-form" method="post" action="/manage/promo">
-                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
-                  <select class="field field-promo" name="discount" aria-label="Промо: {{ row.name }}">
-                    {% for discount in (0, 5, 10, 15) %}
-                    <option value="{{ discount }}"{% if discount == row.promo_discount %} selected{% endif %}>
-                      {% if discount == 0 %}без промо{% else %}−{{ discount }}%{% endif %}
-                    </option>
-                    {% endfor %}
-                  </select>
-                  <button class="btn-small" type="submit">OK</button>
-                </form>
-                {% else %}
-                {% if row.promo_discount > 0 %}
-                <span class="promo-tag">{{ row.promo_label }}</span>
-                {% else %}
-                <span class="muted">—</span>
-                {% endif %}
-                {% endif %}
-                <small class="cell-note">
-                  {% if row.promo_source == 'auto' %}автоматическая скидка{% elif row.promo_source == 'manual' %}ручная скидка{% else %}без скидки{% endif %}
-                </small>
-              </td>
-
-              <td class="num">
-                <strong>{{ row.stock_qty }}</strong> <small>{{ row.unit }}</small>
-                <span class="muted"> / </span>{{ row.forecast_units }}
-                <small class="cell-note">
-                  {% if row.stock_days is not none %}
-                  хватит {{ '%.1f'|format(row.stock_days)|replace('.', ',') }} дн.
-                  {% else %}
-                  прогноза пока нет
-                  {% endif %}
-                </small>
-              </td>
-
-              <td>
-                {% if view.can_edit %}
-                <form class="inline-form" method="post" action="/manage/purchase">
-                  <input type="hidden" name="listing_id" value="{{ row.listing_id }}">
-                  <input
-                    class="field field-qty"
-                    type="number"
-                    name="qty"
-                    value="{{ row.recommended_qty if row.recommended_qty > 0 else 1 }}"
-                    min="1"
-                    step="1"
-                    required
-                    aria-label="Количество: {{ row.name }}"
-                  >
-                  <button class="btn-small btn-buy" type="submit">Купить</button>
-                </form>
-                <small class="cell-note">
-                  {% if row.recommended_qty > 0 %}
-                  до прогноза: {{ row.recommended_qty }} {{ row.unit }}
-                  {% else %}
-                  прогноз уже покрыт
-                  {% endif %}
-                </small>
-                {% else %}
-                <span class="muted">—</span>
-                {% endif %}
-              </td>
-
-              <td class="num">
-                <strong>{{ row.expected_revenue|money }} ₽</strong>
-                <small class="cell-note">
-                  {{ row.expected_units }} из {{ row.forecast_units }} {{ row.unit }}
-                </small>
-              </td>
-
-              <td>
-                <span class="status status-{{ row.status }}">{{ row.status_label }}</span>
-                {% if row.status_note %}
-                <small class="status-note">{{ row.status_note }}</small>
-                {% endif %}
-              </td>
-            </tr>
+      <form
+        class="manage-filters"
+        method="get"
+        action="/manage"
+        hx-get="/manage"
+        hx-target="#shelf-panel"
+        hx-swap="outerHTML"
+        hx-trigger="change, keyup changed delay:250ms"
+      >
+        <label class="filter-field">
+          <span>Поиск</span>
+          <input class="field" type="search" name="q" value="{{ view.query }}" maxlength="80" placeholder="товар, SKU или категория">
+        </label>
+        <label class="filter-field">
+          <span>Точка</span>
+          <select class="field" name="store">
+            <option value="">все точки</option>
+            {% for option in view.store_options %}
+            <option value="{{ option.value }}"{% if view.store_id == option.value|int %} selected{% endif %}>{{ option.label }}</option>
             {% endfor %}
-          </tbody>
-          <tfoot>
-            <tr class="total-row">
-              <td>Итого</td>
-              <td>{{ view.totals.sku_count }} SKU</td>
-              <td>{{ view.totals.promo_count }}</td>
-              <td class="num">{{ view.totals.stock_units }} ед. / {{ view.totals.forecast_units }}</td>
-              <td></td>
-              <td class="num">{{ view.totals.expected_revenue|money }} ₽</td>
-              <td></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+          </select>
+        </label>
+        <label class="filter-field">
+          <span>Статус</span>
+          <select class="field" name="status">
+            <option value="">все статусы</option>
+            <option value="ok"{% if view.status == 'ok' %} selected{% endif %}>запас есть</option>
+            <option value="low"{% if view.status == 'low' %} selected{% endif %}>риск дефицита</option>
+            <option value="out"{% if view.status == 'out' %} selected{% endif %}>нет в наличии</option>
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button class="btn-small btn-buy" type="submit">Показать</button>
+        </div>
+      </form>
+    </section>
 
-      <footer class="panel-foot">
-        Закупка списывает деньги сразу и резервирует аренду
-        {{ view.totals.rent|money }} ₽/день. Цена и промо меняют прогноз
-        следующего расчёта, но не текущий остаток.
-      </footer>
+    {% include "_manage_shelves.html" %}
     </section>
   </div>
 

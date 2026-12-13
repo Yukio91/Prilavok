@@ -22,6 +22,8 @@ EVENT_KIND_LABELS = {
     "weight": "Модель",
     "progress": "Развитие",
     "automation": "Автоматизация",
+    "event": "Событие",
+    "goal": "Итог партии",
     "system": "Система",
 }
 EVENT_KIND_ORDER = tuple(EVENT_KIND_LABELS)
@@ -82,6 +84,7 @@ class JournalDay:
     day: int
     start_cash: int
     purchases: int
+    investments: int
     withdrawn: int
     revenue: int
     rent: int
@@ -99,6 +102,7 @@ class JournalTotals:
     days: int
     start_cash: int
     purchases: int
+    investments: int
     withdrawn: int
     revenue: int
     rent: int
@@ -248,6 +252,10 @@ def _load_shell(conn: sqlite3.Connection) -> LayoutState:
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(row["name"]) for row in stores),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
 
 
@@ -355,6 +363,7 @@ def _load_days(
                COALESCE(s.revenue, 0) AS ledger_revenue,
                COALESCE(s.cogs, 0) AS ledger_cogs,
                COALESCE(s.gross, 0) AS ledger_gross,
+               COALESCE(i.investments, 0) AS investments,
                COALESCE(w.withdrawn, 0) AS withdrawn
         FROM days d
         LEFT JOIN (
@@ -366,6 +375,10 @@ def _load_days(
                    SUM(gross_profit) AS gross
             FROM sales GROUP BY day
         ) s ON s.day = d.day
+        LEFT JOIN (
+            SELECT day, SUM(amount) AS investments
+            FROM store_investments GROUP BY day
+        ) i ON i.day = d.day
         LEFT JOIN (
             SELECT day, SUM(amount) AS withdrawn
             FROM owner_withdrawals GROUP BY day
@@ -380,12 +393,15 @@ def _load_days(
     for row in rows:
         start_cash = int(row["start_cash"])
         purchases = int(row["ledger_purchases"])
+        investments = int(row["investments"])
         withdrawn = int(row["withdrawn"])
         revenue = int(row["ledger_revenue"])
         rent = int(row["rent"])
         end_cash = int(row["end_cash"])
         net_profit = int(row["net_profit"])
-        difference = start_cash - purchases - withdrawn + revenue - rent - end_cash
+        difference = (
+            start_cash - purchases - investments - withdrawn + revenue - rent - end_cash
+        )
 
         issues: list[str] = []
         if difference != 0:
@@ -426,6 +442,7 @@ def _load_days(
                 day=int(row["day"]),
                 start_cash=start_cash,
                 purchases=purchases,
+                investments=investments,
                 withdrawn=withdrawn,
                 revenue=revenue,
                 rent=rent,
@@ -445,6 +462,7 @@ def _sum_days(days: tuple[JournalDay, ...]) -> JournalTotals:
             days=0,
             start_cash=0,
             purchases=0,
+            investments=0,
             withdrawn=0,
             revenue=0,
             rent=0,
@@ -456,15 +474,19 @@ def _sum_days(days: tuple[JournalDay, ...]) -> JournalTotals:
         )
     start_cash = days[0].start_cash
     purchases = sum(day.purchases for day in days)
+    investments = sum(day.investments for day in days)
     withdrawn = sum(day.withdrawn for day in days)
     revenue = sum(day.revenue for day in days)
     rent = sum(day.rent for day in days)
     end_cash = days[-1].end_cash
-    difference = start_cash - purchases - withdrawn + revenue - rent - end_cash
+    difference = (
+        start_cash - purchases - investments - withdrawn + revenue - rent - end_cash
+    )
     return JournalTotals(
         days=len(days),
         start_cash=start_cash,
         purchases=purchases,
+        investments=investments,
         withdrawn=withdrawn,
         revenue=revenue,
         rent=rent,

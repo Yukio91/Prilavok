@@ -160,7 +160,7 @@ def load_model(db_path: str | Path | None = None) -> ModelView:
         history_total=history_total,
         history_truncated=history_total > len(history),
         totals=totals,
-        can_reset=shell.phase == "morning" and totals.changed > 0,
+        can_reset=shell.phase == "morning" and shell.outcome == "active" and totals.changed > 0,
     )
 
 
@@ -186,6 +186,10 @@ def reset_weights(
             raise ModelStateError(
                 "Сбросить модель можно только утром, до расчёта дня. "
                 "Новый вес должен вступить в силу до закрытия дня."
+            )
+        if str(game["outcome"]) != "active":
+            raise ModelStateError(
+                "Партия завершена. Начните новую партию, чтобы менять модель."
             )
 
         day = int(game["day"])
@@ -272,6 +276,10 @@ def _load_shell(conn: sqlite3.Connection) -> LayoutState:
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(row["name"]) for row in stores),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
 
 

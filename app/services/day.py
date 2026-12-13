@@ -11,6 +11,9 @@ from app.domain.adaptation import format_reason, format_title
 from app.domain.demand import FACTORS
 from app.domain.simulation import DaySimulation, ListingInput, simulate_day
 from app.domain.truth import true_strengths
+from app.services.daily_events import load_daily_event_locked
+from app.services.goal import evaluate_goal_locked
+from app.services.ledger import investments_for_day
 from app.services.owner import withdrawn_for_day
 
 
@@ -68,6 +71,7 @@ class DayReport:
     lost_revenue: int
     end_cash: int
     lines: tuple[DayLine, ...]
+    investments: int = 0
 
 
 def close_day(db_path: str | Path | None = None) -> DayReport:
@@ -99,10 +103,19 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
 
         purchases_cost = _purchases_cost(conn, day)
         withdrawn = withdrawn_for_day(conn, day)
+        investments = investments_for_day(conn, day)
+        if str(game["outcome"]) != "active":
+            raise DayStateError(
+                "Партия завершена. Начните новую партию, чтобы играть дальше."
+            )
+        if load_daily_event_locked(conn, day, pending_only=True) is not None:
+            raise DayStateError(
+                "Сначала выберите вариант утреннего события на дашборде."
+            )
         rent = sum(int(store["rent_per_day"]) for store in stores)
         start_cash = int(day_row["start_cash"])
         game_cash = int(game["cash"])
-        expected_cash = start_cash - purchases_cost - withdrawn
+        expected_cash = start_cash - purchases_cost - investments - withdrawn
         if game_cash != expected_cash:
             raise DayStateError(
                 f"cash mismatch before day {day}: game has {game_cash}, "
@@ -120,12 +133,14 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         _write_day(conn, day, simulation, purchases_cost, rent, end_cash)
         _write_game(conn, end_cash)
         _write_events(conn, day, simulation, rent)
+        evaluate_goal_locked(conn, at_close=True)
 
         return _build_report(
             day_row,
             simulation,
             purchases_cost=purchases_cost,
             withdrawn=withdrawn,
+            investments=investments,
             rent=rent,
             end_cash=end_cash,
         )
@@ -206,6 +221,7 @@ def get_day_report(
             lost_revenue=int(day_row["lost_revenue"]),
             end_cash=int(day_row["end_cash"]),
             lines=lines,
+            investments=investments_for_day(conn, day),
         )
 
 
@@ -529,6 +545,7 @@ def _build_report(
     *,
     purchases_cost: int,
     withdrawn: int,
+    investments: int,
     rent: int,
     end_cash: int,
 ) -> DayReport:
@@ -570,4 +587,5 @@ def _build_report(
             )
             for line in simulation.lines
         ),
+        investments=investments,
     )

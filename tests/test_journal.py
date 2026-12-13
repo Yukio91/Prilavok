@@ -26,28 +26,28 @@ def test_journal_shows_operations_and_reconciles_closed_days(demo_db: Path) -> N
 
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
-    assert view.total == 37
+    assert view.total == 16
     assert PAGE_SIZE == 25
-    assert view.pages == 2
-    assert len(view.entries) == PAGE_SIZE
+    assert view.pages == 1
+    assert len(view.entries) == view.total
     assert view.entries[0].day == 4
     assert view.entries[0].title == "День 4 открыт"
     assert view.entries[0].kind_label == "Система"
 
     assert view.totals.days == 3
     assert view.totals.start_cash == 17_000
-    assert view.totals.purchases == 14_036
+    assert view.totals.purchases == 14_064
     assert view.totals.withdrawn == 0
-    assert view.totals.revenue == 17_415
+    assert view.totals.revenue == 17_457
     assert view.totals.rent == 450
-    assert view.totals.end_cash == 19_929
-    assert view.totals.net_profit == 6_230
+    assert view.totals.end_cash == 19_943
+    assert view.totals.net_profit == 6_244
     assert view.totals.difference == 0
     assert view.totals.mismatch_days == 0
     assert view.totals.matches is True
     assert all(day.matches for day in view.days)
     assert [day.day for day in view.days] == [1, 2, 3]
-    assert view.days[2].end_cash == 19_929
+    assert view.days[2].end_cash == 19_943
 
 
 def test_journal_http_page_renders_the_table_and_reconciliation(demo_db: Path) -> None:
@@ -66,9 +66,9 @@ def test_journal_http_page_renders_the_table_and_reconciliation(demo_db: Path) -
         "Закупка",
         "Модель",
         "17 000 ₽",
-        "14 036 ₽",
-        "19 929 ₽",
-        "6 230 ₽",
+        "14 064 ₽",
+        "19 943 ₽",
+        "6 244 ₽",
         "✓ сходится",
     ):
         assert fragment in text
@@ -82,23 +82,23 @@ def test_filters_narrow_entries_and_reconciliation(demo_db: Path) -> None:
     assert all(entry.kind == "purchase" for entry in purchases.entries)
 
     with connection(demo_db) as conn:
-        bread = fetch_one(conn, "SELECT id, name FROM products WHERE sku = 'BREAD'")
-        assert bread is not None
-        bread_id = int(bread["id"])
-        bread_name = str(bread["name"])
+        coffee = fetch_one(conn, "SELECT id, name FROM products WHERE sku = 'COFFEE'")
+        assert coffee is not None
+        coffee_id = int(coffee["id"])
+        coffee_name = str(coffee["name"])
 
-    by_product = load_journal(demo_db, product_id=bread_id)
-    assert by_product.total > 0
-    assert all(entry.product_name == bread_name for entry in by_product.entries)
-    assert all(entry.sku == "BREAD" for entry in by_product.entries)
+    by_product = load_journal(demo_db, product_id=coffee_id)
+    assert by_product.total == 4
+    assert all(entry.product_name == coffee_name for entry in by_product.entries)
+    assert all(entry.sku == "COFFEE" for entry in by_product.entries)
 
     second_day = load_journal(demo_db, day_from=2, day_to=2)
     assert second_day.total > 0
     assert all(entry.day == 2 for entry in second_day.entries)
     assert [day.day for day in second_day.days] == [2]
-    assert second_day.totals.start_cash == 15_338
-    assert second_day.totals.end_cash == 18_010
-    assert second_day.totals.revenue == 5_735
+    assert second_day.totals.start_cash == 15_303
+    assert second_day.totals.end_cash == 18_070
+    assert second_day.totals.revenue == 5_812
 
     unknown_store = load_journal(demo_db, store_id=999)
     assert unknown_store.total == 0
@@ -128,20 +128,21 @@ def test_pagination_clamps_and_preserves_filters(demo_db: Path, monkeypatch) -> 
 
     first = load_journal(demo_db, page=0)
     assert first.page == 1
-    assert first.pages == 6
+    assert first.pages == 3
     assert first.prev_url is None
     assert first.next_url is not None and "page=2" in first.next_url
 
+    monkeypatch.setattr(journal, "PAGE_SIZE", 2)
     second = load_journal(demo_db, kind="weight", query="вес", page=2)
     assert second.page == 2
-    assert second.pages == 4
-    assert second.total == 25
-    assert len(second.entries) == 7
+    assert second.pages == 2
+    assert second.total == 3
+    assert len(second.entries) == 1
     assert second.prev_url is not None
     assert "kind=weight" in second.prev_url
     assert "page=1" in second.prev_url
     assert "q=" in second.prev_url
-    assert second.next_url is not None and "page=3" in second.next_url
+    assert second.next_url is None
 
     last = load_journal(demo_db, page=99)
     assert last.page == last.pages
@@ -217,17 +218,17 @@ def test_reconciliation_includes_owner_withdrawals(demo_db: Path) -> None:
     day_four = next(day for day in view.days if day.day == 4)
 
     assert day_four.withdrawn == 5_000
-    assert day_four.end_cash == 19_961
+    assert day_four.end_cash == 19_975
     assert day_four.matches is True
     assert view.totals.days == 4
     assert view.totals.withdrawn == 5_000
-    assert view.totals.end_cash == 19_961
+    assert view.totals.end_cash == 19_975
     assert view.totals.matches is True
 
 
 def test_invalid_filter_values_are_ignored_or_swapped(demo_db: Path) -> None:
     unknown_kind = load_journal(demo_db, kind="unknown")
-    assert unknown_kind.total == 37
+    assert unknown_kind.total == 16
     assert unknown_kind.filters.kind is None
 
     swapped = load_journal(demo_db, day_from=5, day_to=4)
@@ -266,7 +267,7 @@ def test_http_filters_owner_entries_and_empty_state(demo_db: Path) -> None:
 
     assert owner.status_code == 200
     assert "Владелец забрал 5 000 ₽" in owner.text
-    assert "14 929 ₽" in owner.text
+    assert "14 943 ₽" in owner.text
     assert "-5 000 ₽" in owner.text
 
 
@@ -313,14 +314,14 @@ def test_http_filter_form_accepts_blank_and_invalid_numbers(demo_db: Path) -> No
 
     assert blank.status_code == 200
     assert "Журнал операций" in blank.text
-    assert "Найдено: 37" in blank.text
+    assert "Найдено: 16" in blank.text
 
     assert search.status_code == 200
-    assert "Найдено: 5" in search.text
+    assert "Найдено: 3" in search.text
     assert "Кирпичик" in search.text
 
     assert invalid.status_code == 200
-    assert "Найдено: 37" in invalid.text
+    assert "Найдено: 16" in invalid.text
 
     assert overflow.status_code == 200
-    assert "Найдено: 37" in overflow.text
+    assert "Найдено: 16" in overflow.text

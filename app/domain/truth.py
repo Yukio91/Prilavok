@@ -6,28 +6,28 @@ from app.domain.demand import FACTORS
 
 CATEGORY_STRENGTHS: dict[str, dict[str, float]] = {
     "Продукты": {
-        "price": 1.02,
-        "season": 0.99,
+        "price": 1.06,
+        "season": 0.97,
         "promo": 1.00,
         "availability": 1.00,
     },
     "Напитки": {
-        "price": 1.04,
-        "season": 1.02,
-        "promo": 1.03,
-        "availability": 0.98,
+        "price": 1.12,
+        "season": 1.06,
+        "promo": 1.09,
+        "availability": 0.94,
     },
     "Снеки": {
-        "price": 1.01,
-        "season": 1.03,
-        "promo": 1.04,
-        "availability": 1.01,
+        "price": 1.03,
+        "season": 1.09,
+        "promo": 1.12,
+        "availability": 1.03,
     },
     "Бытовое": {
-        "price": 0.98,
-        "season": 0.97,
+        "price": 0.94,
+        "season": 0.91,
         "promo": 1.00,
-        "availability": 0.99,
+        "availability": 0.97,
     },
 }
 

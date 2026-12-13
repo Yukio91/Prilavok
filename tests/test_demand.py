@@ -301,7 +301,7 @@ def test_demand_breakdown_shares_factors_with_actual_demand() -> None:
     assert demand_from_strengths(
         breakdown, {**BASE_WEIGHTS, "price": 2.0}
     ) == 20
-    assert demand_from_strengths(breakdown, BASE_WEIGHTS, noise=0.95) == 13
+    assert demand_from_strengths(breakdown, BASE_WEIGHTS, noise=0.97) == 14
 
     with pytest.raises(ValueError):
         demand_from_strengths(breakdown, BASE_WEIGHTS, noise=0.5)
@@ -313,7 +313,7 @@ def test_noise_is_deterministic_and_bounded() -> None:
     assert daily_noise("BREAD", 1) != daily_noise("MILK", 1)
 
     values = [daily_noise(f"SKU-{index}", day) for index in range(8) for day in (1, 2)]
-    assert all(0.92 <= value <= 1.04 for value in values)
+    assert all(0.97 <= value <= 1.03 for value in values)
     assert len(set(values)) > 1
 
     with pytest.raises(ValueError):
@@ -331,8 +331,8 @@ def test_forecast_applies_noise() -> None:
     noise = daily_noise("BREAD", 1)
     assert noise != 1.0
     assert forecast(base_demand=100, noise=noise) == math.floor(100 * noise + 0.5)
-    assert forecast(base_demand=100, noise=0.92) == 92
-    assert forecast(base_demand=100, noise=1.04) == 104
+    assert forecast(base_demand=100, noise=0.97) == 97
+    assert forecast(base_demand=100, noise=1.03) == 103
 
 
 def test_forecast_rejects_invalid_input() -> None:

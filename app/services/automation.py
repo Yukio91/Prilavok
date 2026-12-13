@@ -14,6 +14,7 @@ from app.domain.automation import (
     plan_automation,
 )
 from app.domain.demand import FACTORS
+from app.services.ledger import investments_for_day
 from app.services.owner import withdrawn_for_day
 
 
@@ -134,7 +135,10 @@ def run_automation_locked(conn: sqlite3.Connection) -> AutomationResult:
     listings = _load_listings(conn)
     purchases_cost = _purchases_cost(conn, day)
     withdrawn = withdrawn_for_day(conn, day)
-    expected_cash = int(day_row["start_cash"]) - purchases_cost - withdrawn
+    investments = investments_for_day(conn, day)
+    expected_cash = (
+        int(day_row["start_cash"]) - purchases_cost - investments - withdrawn
+    )
     if cash_before != expected_cash:
         raise AutomationStateError(
             f"cash mismatch before day {day}: game has {cash_before}, "

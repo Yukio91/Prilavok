@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS game (
     auto_promo_discount INTEGER NOT NULL DEFAULT 10
         CHECK (auto_promo_discount IN (5, 10, 15)),
     auto_promo_trigger_days REAL NOT NULL DEFAULT 3.0 CHECK (auto_promo_trigger_days > 0),
+    goal_day INTEGER NOT NULL DEFAULT 26 CHECK (goal_day >= 1),
+    goal_cash INTEGER NOT NULL DEFAULT 100000 CHECK (goal_cash >= 0),
+    outcome TEXT NOT NULL DEFAULT 'active'
+        CHECK (outcome IN ('active', 'won', 'lost')),
+    outcome_day INTEGER CHECK (outcome_day IS NULL OR outcome_day >= 1),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -95,6 +100,26 @@ CREATE TABLE IF NOT EXISTS purchases (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS store_investments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day INTEGER NOT NULL REFERENCES days(day),
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    level INTEGER NOT NULL CHECK (level IN (2, 3)),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS daily_events (
+    day INTEGER PRIMARY KEY REFERENCES days(day),
+    code TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'resolved')),
+    choice TEXT,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS sales (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     day INTEGER NOT NULL REFERENCES days(day),
@@ -149,6 +174,7 @@ CREATE INDEX IF NOT EXISTS idx_sales_product ON sales(product_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_day ON purchases(day);
 CREATE INDEX IF NOT EXISTS idx_purchases_store ON purchases(store_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_product ON purchases(product_id);
+CREATE INDEX IF NOT EXISTS idx_store_investments_day ON store_investments(day);
 CREATE INDEX IF NOT EXISTS idx_owner_withdrawals_day ON owner_withdrawals(day);
 CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_id);
 CREATE INDEX IF NOT EXISTS idx_events_day ON events(day DESC, id DESC);

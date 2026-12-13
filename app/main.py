@@ -35,9 +35,15 @@ from app.services.bulk_history import (
     generate_bulk_history,
     load_bulk_history,
 )
+from app.services.daily_events import (
+    DailyEventAction,
+    DailyEventError,
+    resolve_daily_event,
+)
 from app.services.dashboard import DashboardStateError, load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
+from app.services.goal import restart_game
 from app.services.journal import load_journal
 from app.services.management import (
     ActionResult,
@@ -54,6 +60,12 @@ from app.services.model import (
     reset_weights,
 )
 from app.services.owner import OwnerAction, OwnerError, withdraw
+from app.services.progression import (
+    ProgressionError,
+    ProgressionInputError,
+    ProgressionResult,
+    buy_progression,
+)
 from app.services.report import ReportError, ReportStateError, load_report
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -163,6 +175,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         started_day: int | None = None,
         owner_action: OwnerAction | None = None,
         owner_error: str | None = None,
+        progress_action: ProgressionResult | None = None,
+        progress_error: str | None = None,
+        event_action: DailyEventAction | None = None,
+        event_error: str | None = None,
         status_code: int = 200,
     ) -> HTMLResponse:
         view = load_dashboard(request.app.state.db_path)
@@ -181,6 +197,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "started_day": started_day,
                 "owner_action": owner_action,
                 "owner_error": owner_error,
+                "progress_action": progress_action,
+                "progress_error": progress_error,
+                "event_action": event_action,
+                "event_error": event_error,
             },
             status_code=status_code,
         )
@@ -270,17 +290,83 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
             )
         return render_dashboard(request, owner_action=action)
 
+    @application.post("/events/choose", response_class=HTMLResponse, tags=["actions"])
+    def choose_daily_event(
+        request: Request,
+        choice: str = Form(""),
+    ) -> HTMLResponse:
+        """Resolve today's pending event and show its consequences."""
+        try:
+            action = resolve_daily_event(
+                request.app.state.db_path,
+                choice=choice.strip(),
+            )
+        except DailyEventError as exc:
+            return render_dashboard(
+                request,
+                event_error=str(exc),
+                status_code=400,
+            )
+        return render_dashboard(request, event_action=action)
+
+    @application.post(
+        "/progression/buy",
+        response_class=HTMLResponse,
+        tags=["actions"],
+    )
+    def buy_next_level(
+        request: Request,
+        level: str = Form(""),
+    ) -> HTMLResponse:
+        """Pay for the next store level from the dashboard."""
+        try:
+            action = buy_progression(
+                request.app.state.db_path,
+                level=_required_form_int(level),
+            )
+        except ProgressionInputError as exc:
+            return render_dashboard(
+                request,
+                progress_error=str(exc),
+                status_code=400,
+            )
+        except ProgressionError:
+            return render_dashboard(
+                request,
+                progress_error=(
+                    "Развитие сейчас недоступно. Обновите страницу и "
+                    "проверьте день, кассу и итог партии."
+                ),
+                status_code=400,
+            )
+        return render_dashboard(request, progress_action=action)
+
+    @application.post("/game/restart", tags=["actions"])
+    def restart_current_game(request: Request) -> RedirectResponse:
+        """Discard the current party and rebuild the demo game."""
+        restart_game(request.app.state.db_path)
+        return RedirectResponse(url="/", status_code=303)
+
     def render_management(
         request: Request,
         *,
         action: ActionResult | None = None,
         error: str | None = None,
+        query: str = "",
+        store_id: int | None = None,
+        status: str | None = None,
         status_code: int = 200,
     ) -> HTMLResponse:
-        view = load_management(request.app.state.db_path)
+        view = load_management(
+            request.app.state.db_path,
+            query=query,
+            store_id=store_id,
+            status=status,
+        )
+        is_partial = request.headers.get("HX-Request", "").lower() == "true"
         return templates.TemplateResponse(
             request=request,
-            name="manage.html",
+            name="_manage_shelves.html" if is_partial else "manage.html",
             context={
                 "project_name": "Прилавок",
                 "app_version": __version__,
@@ -294,9 +380,19 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         )
 
     @application.get("/manage", response_class=HTMLResponse, tags=["pages"])
-    def management_page(request: Request) -> HTMLResponse:
+    def management_page(
+        request: Request,
+        q: str = "",
+        store: str | None = None,
+        status: str | None = None,
+    ) -> HTMLResponse:
         """Render shelf controls in the morning and a read-only view after close."""
-        return render_management(request)
+        return render_management(
+            request,
+            query=q,
+            store_id=_optional_int(store),
+            status=status,
+        )
 
     @application.post("/manage/purchase", response_class=HTMLResponse, tags=["actions"])
     def purchase(

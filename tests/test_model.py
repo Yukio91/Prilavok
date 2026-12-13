@@ -35,7 +35,7 @@ def test_model_page_shows_current_weights_and_history(demo_db: Path) -> None:
     assert view.totals.weights == 32
     assert view.totals.changed > 0
     assert view.totals.neutral + view.totals.changed == view.totals.weights
-    assert view.totals.last_day == 3
+    assert view.totals.last_day == 2
     assert view.can_reset is True
 
     assert [factor.factor for factor in view.factors] == [
@@ -48,7 +48,7 @@ def test_model_page_shows_current_weights_and_history(demo_db: Path) -> None:
 
     assert view.history_total > 0
     assert len(view.history) == min(view.history_total, 60)
-    assert view.history[0].day == 3
+    assert view.history[0].day == 2
     assert all(event.detail for event in view.history)
     assert all(event.product_name for event in view.history)
 
@@ -66,18 +66,18 @@ def test_model_page_http_markup(demo_db: Path) -> None:
         "EMA α = 0.15",
         "диапазон 0.2–2.0",
         "среднее",
-        "день 3",
+        "день 2",
         "Автоматические сдвиги объясняют факт",
         "Как менялись веса",
         "Сбросить все веса",
         "Хлеб «Кирпичик»",
-        "Демо-калибровка",
+        "День 2. Кофе",
     ):
         assert fragment in text
     assert 'href="/model"' in text
     assert 'aria-current="page"' in text
     assert 'action="/model/reset"' in text
-    assert "1.020" in text
+    assert "0.925" in text
     assert "▲" in text
     assert "▼" in text
 
@@ -137,7 +137,7 @@ def test_reset_all_returns_neutral_weights_and_logs_events(demo_db: Path) -> Non
 
 def test_reset_one_product_touches_only_its_weights(demo_db: Path) -> None:
     before = load_model(demo_db)
-    bread = next(row for row in before.rows if row.sku == "BREAD")
+    bread = next(row for row in before.rows if row.sku == "COFFEE")
     assert bread.changed_count > 0
     changed_factors = {
         cell.factor for cell in bread.cells if abs(cell.value - 1.0) >= 0.0005
@@ -157,7 +157,7 @@ def test_reset_one_product_touches_only_its_weights(demo_db: Path) -> None:
     assert len(action.event_ids) == action.changed
 
     after = load_model(demo_db)
-    updated = next(row for row in after.rows if row.sku == "BREAD")
+    updated = next(row for row in after.rows if row.sku == "COFFEE")
     assert updated.changed_count == 0
     assert all(cell.value == 1.0 for cell in updated.cells)
     assert {
@@ -228,16 +228,16 @@ def test_reset_before_close_restarts_learning_from_neutral(demo_db: Path) -> Non
     assert report.day == 4
     assert report.revenue == 5_182
     assert report.net_profit == 1_821
-    assert report.end_cash == 24_961
+    assert report.end_cash == 24_975
 
     view = load_model(demo_db)
     learning = [
         event for event in view.history if event.day == 4 and not event.is_reset
     ]
-    assert len(learning) == 3
-    assert {event.product_name for event in learning} == {"Хлеб «Кирпичик»"}
+    assert len(learning) == 2
+    assert {event.product_name for event in learning} == {"Вода 0,5 л"}
     assert all(event.old_value == 1.0 for event in learning)
-    assert view.totals.changed == 3
+    assert view.totals.changed == 2
     assert view.totals.last_day == 4
 
 
@@ -258,7 +258,7 @@ def test_http_reset_all_and_invalid_product(demo_db: Path) -> None:
 
 
 def test_http_reset_one_product(demo_db: Path) -> None:
-    bread = next(row for row in load_model(demo_db).rows if row.sku == "BREAD")
+    bread = next(row for row in load_model(demo_db).rows if row.sku == "COFFEE")
     application = create_app(demo_db)
     with TestClient(application) as client:
         response = client.post(

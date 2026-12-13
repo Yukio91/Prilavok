@@ -39,10 +39,17 @@
       <span>{{ view.shell.level_label }}</span>
     </div>
 
-    {% if view.open_day %}
+    {% if view.shell.outcome != 'active' %}
+    <form class="head-action" method="post" action="/game/restart">
+      <button class="btn btn-day" type="submit">Начать новую партию</button>
+      <span class="head-action-note">Текущая партия будет заменена демо-утром</span>
+    </form>
+    {% elif view.open_day %}
     <form class="head-action" method="post" action="/day/close">
-      <button class="btn btn-day" type="submit">Закрыть день</button>
-      <span class="head-action-note">Продажи, аренда и отчёт — сразу</span>
+      <button class="btn btn-day" type="submit" {% if view.pending_event %}disabled{% endif %}>Закрыть день</button>
+      <span class="head-action-note">
+        {% if view.pending_event %}Сначала выберите вариант утреннего события{% else %}Продажи, аренда и отчёт — сразу{% endif %}
+      </span>
     </form>
     {% else %}
     <div class="head-action">
@@ -64,6 +71,84 @@
       Касса и полки перенесены. Развитие и включённые правила автоматизации
       проверены при открытии утра — подробности в журнале ниже.
     </p>
+  </div>
+</section>
+{% endif %}
+
+{% if view.goal and not view.goal.is_active %}
+<section class="action-banner {% if view.goal.is_won %}is-success{% else %}is-error{% endif %}" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Итог партии · день {{ view.goal.outcome_day or view.shell.day }}</span>
+    <strong>{% if view.goal.is_won %}Победа: сеть построена{% else %}Поражение: цель не достигнута{% endif %}</strong>
+    <p>
+      Касса {{ view.shell.cash|money }} ₽ при цели {{ view.goal.goal_cash|money }} ₽,
+      уровень {{ view.shell.level }} из 3. Дальнейшие действия заблокированы —
+      начните новую партию или завершите просмотр отчётов.
+    </p>
+  </div>
+  <form method="post" action="/game/restart">
+    <button class="btn" type="submit">Начать заново</button>
+  </form>
+</section>
+{% endif %}
+
+{% if view.pending_event %}
+<section class="action-banner is-neutral daily-event-banner" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Событие дня {{ view.pending_event.day }}</span>
+    <strong>{{ view.pending_event.title }}</strong>
+    <p>{{ view.pending_event.detail }}</p>
+    <div class="daily-event-options">
+      {% for option in view.pending_event.options %}
+      <form method="post" action="/events/choose">
+        <input type="hidden" name="choice" value="{{ option.choice }}">
+        <button class="daily-event-choice" type="submit">
+          <strong>{{ option.title }}</strong>
+          <small>{{ option.detail }}</small>
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if event_action %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Событие разрешено · день {{ event_action.day }}</span>
+    <strong>{{ event_action.title }}</strong>
+    <p>{{ event_action.detail }}</p>
+  </div>
+</section>
+{% endif %}
+
+{% if event_error %}
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Событие не выбрано</span>
+    <strong>{{ event_error }}</strong>
+    <p>Полки на экране не изменились. Выберите вариант события и попробуйте снова.</p>
+  </div>
+</section>
+{% endif %}
+
+{% if progress_action and progress_action.openings %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Развитие оплачено · день {{ view.shell.day }}</span>
+    <strong>{{ progress_action.openings[0].title }}</strong>
+    <p>{{ progress_action.openings[0].detail }} Касса после взноса: {{ progress_action.cash_after|money }} ₽.</p>
+  </div>
+</section>
+{% endif %}
+
+{% if progress_error %}
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Развитие не открыто</span>
+    <strong>{{ progress_error }}</strong>
+    <p>Касса и уровень на экране не изменились.</p>
   </div>
 </section>
 {% endif %}
@@ -149,8 +234,16 @@
       {% endif %}
     </h2>
     <p>
-      Покупатели приходят за товарами с полок: цена, сезон, скидки и наличие
-      меняют спрос в течение дня.
+      {% if view.shell.phase == 'evening' and view.yesterday %}
+      Купили {{ view.yesterday.sold_units }} ед. · ушли пустыми из-за дефицита:
+      {{ view.yesterday.lost_units }} ед. Серые фигуры — покупатели, которым
+      не хватило товара.
+      {% elif view.open_day %}
+      У точек ждут покупатели: прогноз спроса на сегодня — около
+      {{ view.totals.forecast_units }} ед. товара.
+      {% else %}
+      Покупатели реагируют на цену, сезон, скидки и наличие полок.
+      {% endif %}
     </p>
     <div class="head-badges world-store-badges">
       {% for store in view.stores %}
@@ -194,24 +287,16 @@
       <rect class="world-crate world-crate-a" x="42" y="174" width="34" height="16" rx="3"></rect>
       <rect class="world-crate world-crate-b" x="204" y="174" width="34" height="16" rx="3"></rect>
 
-      <g transform="translate(18 0)">
-        <g class="shopper shopper-a">
+      {% set total_shoppers = (store.shoppers_bought + store.shoppers_lost) if view.shell.phase == 'evening' else store.shoppers_expected %}
+      {% for i in range(total_shoppers) %}
+      {% set is_lost = view.shell.phase == 'evening' and i >= store.shoppers_bought %}
+      <g transform="translate({{ 4 + i * 46 }} {{ (i % 2) * 3 }})">
+        <g class="shopper {% if is_lost %}shopper-lost{% elif i % 3 == 0 %}shopper-a{% elif i % 3 == 1 %}shopper-b{% else %}shopper-c{% endif %}" style="animation-delay:-{{ i * 0.35 }}s">
           <circle class="shopper-head" cx="14" cy="154" r="10"></circle>
           <rect class="shopper-body" x="4" y="165" width="20" height="25" rx="9"></rect>
         </g>
       </g>
-      <g transform="translate(238 0)">
-        <g class="shopper shopper-b" style="animation-delay:-0.8s">
-          <circle class="shopper-head" cx="14" cy="158" r="9"></circle>
-          <rect class="shopper-body" x="5" y="168" width="18" height="22" rx="8"></rect>
-        </g>
-      </g>
-      <g transform="translate(252 0)">
-        <g class="shopper shopper-c" style="animation-delay:-1.6s">
-          <circle class="shopper-head" cx="12" cy="162" r="8"></circle>
-          <rect class="shopper-body" x="4" y="171" width="16" height="19" rx="7"></rect>
-        </g>
-      </g>
+      {% endfor %}
     </g>
     {% endfor %}
   </svg>
@@ -397,7 +482,48 @@
         </div>
 
         <p class="hint">{{ view.progress.perk }}</p>
-        <p class="hint">Уровень откроется, когда выполнены оба условия.</p>
+        {% if view.progress.can_buy %}
+        <form class="progress-buy" method="post" action="/progression/buy">
+          <input type="hidden" name="level" value="{{ view.progress.level + 1 }}">
+          <button class="btn btn-wide" type="submit">
+            Открыть: {{ view.progress.target_title }} · {{ view.progress.fee|money }} ₽
+          </button>
+        </form>
+        {% else %}
+        <p class="hint">Уровень откроется кнопкой после выполнения обоих условий; взнос спишется с кассы.</p>
+        {% endif %}
+        {% endif %}
+
+        {% if view.goal %}
+        <div class="goal-box">
+          <div class="goal-head">
+            <span>Цель партии</span>
+            <strong>Сеть + {{ view.goal.goal_cash|money }} ₽</strong>
+          </div>
+          <p>
+            К вечеру дня {{ view.goal.goal_day }} нужен уровень 3 и касса не
+            меньше {{ view.goal.goal_cash|money }} ₽.
+          </p>
+          <dl class="facts goal-facts">
+            <div>
+              <dt>Осталось дней</dt>
+              <dd>{% if view.goal.days_left == 0 %}сегодня{% else %}{{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }}{% endif %}</dd>
+            </div>
+            <div>
+              <dt>Касса</dt>
+              <dd>{{ view.shell.cash|money }} / {{ view.goal.goal_cash|money }} ₽</dd>
+            </div>
+            <div>
+              <dt>Сеть</dt>
+              <dd>{% if view.goal.level_met %}готова{% else %}уровень {{ view.shell.level }} из 3{% endif %}</dd>
+            </div>
+          </dl>
+          {% if not view.goal.is_active %}
+          <form method="post" action="/game/restart">
+            <button class="btn btn-wide" type="submit">Начать новую партию</button>
+          </form>
+          {% endif %}
+        </div>
         {% endif %}
       </div>
     </section>

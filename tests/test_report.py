@@ -31,13 +31,13 @@ def test_morning_report_shows_the_latest_closed_day(demo_db: Path) -> None:
     assert view.report is not None
     assert view.report.day == 3
     assert view.report.status == "closed"
-    assert view.report.start_cash == 18_010
+    assert view.report.start_cash == 18_070
     assert view.report.revenue == 5_492
     assert view.report.cogs == 3_359
     assert view.report.gross_profit == 2_133
     assert view.report.rent == 150
     assert view.report.net_profit == 1_983
-    assert view.report.end_cash == 19_929
+    assert view.report.end_cash == 19_943
     assert view.report.sold_units == 84
     assert view.report.lost_units == 1
     assert len(view.lines) == 8
@@ -55,7 +55,7 @@ def test_morning_report_shows_the_latest_closed_day(demo_db: Path) -> None:
     assert view.is_latest is True
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
-    assert view.shell.cash == 19_929
+    assert view.shell.cash == 19_943
 
 
 def test_evening_report_shows_the_current_day(evening_db: Path) -> None:
@@ -67,13 +67,13 @@ def test_evening_report_shows_the_current_day(evening_db: Path) -> None:
     assert view.report.cogs == 3_211
     assert view.report.gross_profit == 1_971
     assert view.report.net_profit == 1_821
-    assert view.report.end_cash == 24_961
+    assert view.report.end_cash == 24_975
     assert view.report.sold_units == 78
-    assert view.report.lost_units == 5
-    assert view.report.lost_revenue == 701
+    assert view.report.lost_units == 7
+    assert view.report.lost_revenue == 778
     assert len(view.lines) == 8
     assert sum(line.revenue for line in view.lines) == 5_182
-    assert sum(line.lost_units for line in view.lines) == 5
+    assert sum(line.lost_units for line in view.lines) == 7
     assert view.can_start_next is True
     assert view.next_day == 5
     assert view.next_season is not None
@@ -82,7 +82,7 @@ def test_evening_report_shows_the_current_day(evening_db: Path) -> None:
     assert view.is_current is True
     assert view.is_latest is True
     assert view.shell.phase == "evening"
-    assert view.shell.cash == 24_961
+    assert view.shell.cash == 24_975
 
 
 def test_report_accepts_explicit_day(demo_db: Path) -> None:
@@ -163,7 +163,7 @@ def test_close_day_action_redirects_to_the_report(demo_db: Path) -> None:
     assert "Следующий день →" in response.text
     assert 'action="/day/next"' in response.text
     assert "5 182 ₽" in response.text
-    assert "24 961 ₽" in response.text
+    assert "24 975 ₽" in response.text
 
     text = dashboard.text
     assert "Итог дня" in text
@@ -199,7 +199,7 @@ def test_next_day_action_opens_the_morning(evening_db: Path) -> None:
     text = response.text
     assert "День 5 открыт" in text
     assert "Пятница, начало выходных" in text
-    assert "24 961 ₽" in text
+    assert "24 975 ₽" in text
     assert "Закрыть день" in text
     assert "/manage" in text
 

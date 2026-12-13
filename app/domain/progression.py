@@ -13,6 +13,10 @@ SHOP_MIN_CASH = 30_000
 POINT_MIN_DAY = 7
 POINT_MIN_CASH = 60_000
 
+SHOP_FEE = 5_000
+POINT_FEE = 15_000
+LEVEL_FEES = {SHOP_LEVEL: SHOP_FEE, POINT_LEVEL: POINT_FEE}
+
 SHOP_STORE_NAME = "Магазин на Садовой"
 SHOP_TRAFFIC = 1.6
 SHOP_RENT = 350
@@ -140,6 +144,7 @@ class LevelRule:
     min_day: int
     min_cash: int
     products: tuple[ProductTemplate, ...]
+    fee: int = 0
 
 
 LEVEL_RULES: dict[int, LevelRule] = {
@@ -148,12 +153,14 @@ LEVEL_RULES: dict[int, LevelRule] = {
         min_day=SHOP_MIN_DAY,
         min_cash=SHOP_MIN_CASH,
         products=SHOP_PRODUCTS,
+        fee=SHOP_FEE,
     ),
     2: LevelRule(
         next_level=POINT_LEVEL,
         min_day=POINT_MIN_DAY,
         min_cash=POINT_MIN_CASH,
         products=POINT_PRODUCTS,
+        fee=POINT_FEE,
     ),
 }
 
@@ -164,6 +171,7 @@ class ProgressionStep:
 
     level: int
     products: tuple[ProductTemplate, ...]
+    fee: int = 0
 
 
 @dataclass(frozen=True)
@@ -196,7 +204,13 @@ def plan_progression(*, level: int, day: int, cash: int) -> ProgressionPlan:
         rule = LEVEL_RULES[current]
         if day < rule.min_day or cash < rule.min_cash:
             break
-        steps.append(ProgressionStep(level=rule.next_level, products=rule.products))
+        steps.append(
+            ProgressionStep(
+                level=rule.next_level,
+                products=rule.products,
+                fee=rule.fee,
+            )
+        )
         current = rule.next_level
 
     return ProgressionPlan(level=level, day=day, cash=cash, steps=tuple(steps))

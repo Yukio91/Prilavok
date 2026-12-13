@@ -81,7 +81,7 @@ def test_close_day_persists_report(demo_db: Path) -> None:
 
     assert report.day == 4
     assert report.status == "closed"
-    assert report.start_cash == 19_929
+    assert report.start_cash == 19_943
     assert report.purchases_cost == 0
     assert report.rent == 150
     assert report.revenue == sum(line.revenue for line in report.lines)
@@ -159,7 +159,7 @@ def test_close_day_persists_report(demo_db: Path) -> None:
     assert all("День 4." in event["detail"] for event in weight_events)
     assert len(lost_events) == 1
     assert lost_events[0]["title"] == "Упущенные продажи"
-    assert "Хлеб «Кирпичик» — 1 шт" in lost_events[0]["detail"]
+    assert "Хлеб «Кирпичик» — 2 шт" in lost_events[0]["detail"]
     assert "Кофе в зёрнах 250 г — 1 упак" in lost_events[0]["detail"]
 
     for line in report.lines:

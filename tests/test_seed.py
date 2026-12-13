@@ -10,7 +10,7 @@ from app.db import connection, fetch_all, fetch_one
 from app.main import create_app
 from app.seed_demo import DEMO_SEED_VERSION, ensure_demo_seed
 
-DEMO_CASH = 19_929
+DEMO_CASH = 19_943
 
 EXPECTED_DAYS = [
     {
@@ -18,40 +18,40 @@ EXPECTED_DAYS = [
         "status": "closed",
         "start_cash": 17_000,
         "purchases_cost": 7_700,
-        "revenue": 6_188,
-        "cogs": 3_802,
+        "revenue": 6_153,
+        "cogs": 3_784,
         "rent": 150,
-        "gross_profit": 2_386,
-        "net_profit": 2_236,
+        "gross_profit": 2_369,
+        "net_profit": 2_219,
         "forecast_units": 77,
-        "demand_units": 78,
-        "sold_units": 78,
+        "demand_units": 77,
+        "sold_units": 77,
         "lost_units": 0,
         "lost_revenue": 0,
-        "end_cash": 15_338,
+        "end_cash": 15_303,
     },
     {
         "day": 2,
         "status": "closed",
-        "start_cash": 15_338,
-        "purchases_cost": 2_913,
-        "revenue": 5_735,
-        "cogs": 3_574,
+        "start_cash": 15_303,
+        "purchases_cost": 2_895,
+        "revenue": 5_812,
+        "cogs": 3_620,
         "rent": 150,
-        "gross_profit": 2_161,
-        "net_profit": 2_011,
+        "gross_profit": 2_192,
+        "net_profit": 2_042,
         "forecast_units": 83,
-        "demand_units": 81,
-        "sold_units": 81,
-        "lost_units": 0,
-        "lost_revenue": 0,
-        "end_cash": 18_010,
+        "demand_units": 84,
+        "sold_units": 83,
+        "lost_units": 1,
+        "lost_revenue": 419,
+        "end_cash": 18_070,
     },
     {
         "day": 3,
         "status": "closed",
-        "start_cash": 18_010,
-        "purchases_cost": 3_423,
+        "start_cash": 18_070,
+        "purchases_cost": 3_469,
         "revenue": 5_492,
         "cogs": 3_359,
         "rent": 150,
@@ -100,7 +100,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
             "weights": 32,
             "purchases": 22,
             "sales": 24,
-            "events": 37,
+            "events": 16,
         }
 
         product_ids = [
@@ -207,7 +207,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
         )
         assert [row["day"] for row in coffee_sales] == [1, 2, 3]
         assert [row["sold_units"] for row in coffee_sales] == [3, 1, 0]
-        assert [row["lost_units"] for row in coffee_sales] == [0, 0, 1]
+        assert [row["lost_units"] for row in coffee_sales] == [0, 1, 1]
 
         choc = fetch_one(
             conn,
@@ -226,7 +226,7 @@ def test_demo_seed_creates_consistent_state(tmp_path: Path) -> None:
             conn,
             "SELECT COUNT(*) AS n FROM events WHERE kind = 'weight'",
         )
-        assert weight_history is not None and weight_history["n"] == 25
+        assert weight_history is not None and weight_history["n"] == 3
 
         seeded = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed'")
         version = fetch_one(

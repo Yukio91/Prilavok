@@ -8,10 +8,17 @@ from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.formatting import format_money, format_plural
+from app.services.daily_events import load_pending_daily_event, resolve_daily_event
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
 from app.services.day import DayError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
+from app.services.goal import load_goal
 from app.services.management import ManagementError, ManagementInputError, purchase
+from app.services.progression import (
+    ProgressionError,
+    ProgressionInputError,
+    buy_progression,
+)
 
 MIN_DAYS = 1
 MAX_DAYS = 30
@@ -88,7 +95,7 @@ def load_bulk_history(db_path: str | Path | None = None) -> BulkHistoryView:
         events_total=0 if events is None else int(events["n"]),
         closed_days=0 if closed is None else int(closed["n"]),
         listings_total=0 if listings is None else int(listings["n"]),
-        can_generate=shell.phase == "morning",
+        can_generate=shell.phase == "morning" and shell.outcome == "active",
         max_days=MAX_DAYS,
     )
 
@@ -117,6 +124,10 @@ def generate_bulk_history(
                 "Поток можно создать только утром. Закройте текущий день и "
                 "откройте следующее утро."
             )
+        if str(game["outcome"]) != "active":
+            raise BulkHistoryStateError(
+                "Партия завершена. Начните новую партию, чтобы генерировать дни."
+            )
         start_day = int(game["day"])
         cash_before = int(game["cash"])
         events_before_row = fetch_one(conn, "SELECT COUNT(*) AS n FROM events")
@@ -127,13 +138,21 @@ def generate_bulk_history(
     completed = 0
     try:
         for _ in range(requested):
+            _buy_next_progression(path)
+            if not load_goal(path).is_active:
+                break
             _restock_shelves(path)
+            pending = load_pending_daily_event(path)
+            if pending is not None:
+                resolve_daily_event(path, choice=pending.options[0].choice)
             report = close_day(path)
             revenue += report.revenue
             last_closed = report.day
-            start_next_day(path)
             completed += 1
-    except (DayError, DayCycleError, ManagementError) as exc:
+            if not load_goal(path).is_active:
+                break
+            start_next_day(path)
+    except (DayError, DayCycleError, ManagementError, ProgressionError) as exc:
         raise BulkHistoryError(
             f"Генерация остановилась после {completed} из {requested} дней: {exc}"
         ) from exc
@@ -166,7 +185,9 @@ def generate_bulk_history(
     events = int(counts["events"]) - events_before
     level_label = LEVEL_LABELS[level]
     period_label = (
-        f"День {start_day}"
+        "До закрытия первого дня партия завершилась"
+        if completed == 0
+        else f"День {start_day}"
         if start_day == last_closed
         else f"Дни {start_day}–{last_closed}"
     )
@@ -180,7 +201,7 @@ def generate_bulk_history(
     )
 
     return BulkHistoryResult(
-        days=requested,
+        days=completed,
         start_day=start_day,
         last_closed_day=last_closed,
         end_day=end_day,
@@ -211,6 +232,21 @@ def _parse_days(value: str | int) -> int:
             f"Укажите целое число дней от {MIN_DAYS} до {MAX_DAYS}."
         )
     return days
+
+
+def _buy_next_progression(path: Path) -> None:
+    """Buy the next level when the demo player can afford its fee."""
+    with connection(path) as conn:
+        game = fetch_one(conn, "SELECT level FROM game WHERE id = 1")
+        if game is None:
+            return
+        level = int(game["level"])
+    if level >= 3:
+        return
+    try:
+        buy_progression(path, level=level + 1)
+    except ProgressionInputError:
+        return
 
 
 def _restock_shelves(path: Path) -> None:
@@ -276,5 +312,9 @@ def _load_shell(conn: sqlite3.Connection) -> tuple[LayoutState, int]:
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(store["name"]) for store in stores),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
     return shell, rent

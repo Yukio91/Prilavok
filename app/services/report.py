@@ -140,10 +140,15 @@ def load_report(
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(row["name"]) for row in stores if row["name"]),
         season_label=str(shell_day),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
 
     can_start_next = (
         phase == "evening"
+        and str(game["outcome"]) == "active"
         and report is not None
         and report.day == game_day
         and report.status == "closed"

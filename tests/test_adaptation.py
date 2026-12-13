@@ -55,7 +55,7 @@ def test_category_strengths_cover_all_factors_and_bounds() -> None:
 def test_true_strengths_returns_copy_and_default() -> None:
     profile = true_strengths("Продукты")
     profile["price"] = 99.0
-    assert true_strengths("Продукты")["price"] == pytest.approx(1.02)
+    assert true_strengths("Продукты")["price"] == pytest.approx(1.06)
     assert true_strengths("Неизвестная категория") == DEFAULT_STRENGTHS
 
 

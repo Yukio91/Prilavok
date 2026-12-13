@@ -15,7 +15,7 @@ from app.domain.progression import (
 
 
 def test_demo_morning_is_below_the_shop_threshold() -> None:
-    plan = plan_progression(level=1, day=4, cash=19_929)
+    plan = plan_progression(level=1, day=4, cash=19_943)
 
     assert plan.steps == ()
     assert plan.level == 1

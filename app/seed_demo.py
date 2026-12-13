@@ -14,13 +14,13 @@ from app.db import (
     init_db,
     resolve_db_path,
 )
-from app.domain.adaptation import FACTOR_TITLES
+from app.domain.adaptation import adapt_weights, format_reason, format_title
 from app.domain.demand import FACTORS
 from app.domain.simulation import ListingInput, simulate_line
 from app.domain.truth import true_strengths
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
-DEMO_SEED_VERSION = "3"
+DEMO_SEED_VERSION = "4"
 
 DAY_PLAN = [
     (1, 0.90, "Понедельник, тихий старт"),
@@ -114,7 +114,9 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
     """Remove a broken or outdated demo state and reset surrogate IDs."""
     for table in (
         "events",
+        "daily_events",
         "sales",
+        "store_investments",
         "purchases",
         "owner_withdrawals",
         "weights",
@@ -129,7 +131,7 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
     conn.execute(
         "DELETE FROM sqlite_sequence WHERE name IN "
         "('stores', 'products', 'listings', 'purchases', 'sales', 'events', "
-        "'owner_withdrawals')"
+        "'owner_withdrawals', 'store_investments')"
     )
     conn.execute("DELETE FROM meta WHERE key IN ('demo_seed', 'demo_seed_version')")
 
@@ -432,6 +434,41 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             lost_units += line.lost_units
             lost_revenue += line.lost_units * line.effective_price
 
+            updates = adapt_weights(
+                factors=line.factors,
+                weights=weights_by_product.get(product_id, {}),
+                actual_units=line.demand_units,
+                forecast_units=line.forecast_units,
+            )
+            for update in updates:
+                weights_by_product[product_id][update.factor] = update.new_value
+                conn.execute(
+                    """
+                    UPDATE weights SET value = ?, updated_day = ?
+                    WHERE product_id = ? AND factor = ?
+                    """,
+                    (update.new_value, day, product_id, update.factor),
+                )
+                _insert_event(
+                    conn,
+                    day=day,
+                    store_id=store_id,
+                    product_id=product_id,
+                    kind="weight",
+                    title=format_title(update),
+                    detail=format_reason(
+                        update,
+                        day=day,
+                        product_name=str(row["name"]),
+                        unit=str(row["unit"]),
+                        actual_units=line.demand_units,
+                        forecast_units=line.forecast_units,
+                    ),
+                    factor=update.factor,
+                    old_value=update.old_value,
+                    new_value=update.new_value,
+                )
+
         rent = int(store["rent_per_day"])
         gross_profit = revenue - cogs
         net_profit = gross_profit - rent
@@ -545,8 +582,6 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
             detail="Действует сегодня. Модель учтёт скидку в прогнозе спроса.",
         )
 
-    _apply_demo_weights(conn, products)
-
     _insert_event(
         conn,
         day=len(DAY_PLAN),
@@ -555,43 +590,6 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         title="День 4 открыт",
         detail="Утро. Проверьте полки, цены и запустите день.",
     )
-
-
-def _apply_demo_weights(
-    conn: sqlite3.Connection,
-    products: list[sqlite3.Row],
-) -> None:
-    for product in products:
-        profile = true_strengths(str(product["category"]))
-
-        for factor in FACTORS:
-            new_value = float(profile[factor])
-            conn.execute(
-                "UPDATE weights SET value = ?, updated_day = 3 "
-                "WHERE product_id = ? AND factor = ?",
-                (new_value, product["id"], factor),
-            )
-
-            if abs(new_value - 1.0) < 0.001:
-                continue
-
-            label = FACTOR_TITLES[factor]
-            _insert_event(
-                conn,
-                day=3,
-                product_id=int(product["id"]),
-                factor=factor,
-                old_value=1.0,
-                new_value=new_value,
-                kind="weight",
-                title=f"Вес «{label}»: 1.000 → {new_value:.3f}",
-                detail=(
-                    f"{product['name']}. Демо-калибровка после трёх дней: "
-                    f"категория «{product['category']}», фактор "
-                    f"«{label.lower()}» получает вес {new_value:.3f}. "
-                    f"Дальше веса меняются по итогам каждого дня."
-                ),
-            )
 
 
 def cli() -> None:
