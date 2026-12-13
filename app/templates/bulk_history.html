@@ -44,7 +44,7 @@
 {% if result %}
 <section class="action-banner is-success" role="status">
   <div class="action-banner-main">
-    <span class="action-kicker">Готово · {{ result.days }} дн.</span>
+    <span class="action-kicker">Готово · {{ result.days }} {{ result.days|plural('день', 'дня', 'дней') }}</span>
     <strong>Поток операций создан</strong>
     <p>{{ result.detail }}</p>
   </div>
@@ -54,7 +54,7 @@
   <article class="kpi-card is-good">
     <span class="kpi-label">Закупки</span>
     <strong class="kpi-value">{{ result.purchases|money }}</strong>
-    <span class="kpi-note">Строк в журнале за дни {{ result.start_day }}–{{ result.last_closed_day }}</span>
+    <span class="kpi-note">Строк в журнале за {% if result.start_day == result.last_closed_day %}день {{ result.start_day }}{% else %}дни {{ result.start_day }}–{{ result.last_closed_day }}{% endif %}</span>
   </article>
 
   <article class="kpi-card is-good">
@@ -72,7 +72,7 @@
   <article class="kpi-card {% if result.cash_after >= result.cash_before %}is-good{% else %}is-alert{% endif %}">
     <span class="kpi-label">Касса после потока</span>
     <strong class="kpi-value">{{ result.cash_after|money }} ₽</strong>
-    <span class="kpi-note">Выручка {{ result.revenue|money }} ₽ за {{ result.days }} дн.</span>
+    <span class="kpi-note">Выручка {{ result.revenue|money }} ₽ за {{ result.days }} {{ result.days|plural('день', 'дня', 'дней') }}</span>
   </article>
 </section>
 
@@ -93,7 +93,14 @@
 <section class="action-banner is-error" role="alert">
   <span class="action-kicker">Поток не создан</span>
   <strong>{{ error }}</strong>
-  <p>Состояние игры не изменилось. Исправьте число дней и попробуйте снова.</p>
+  <p>
+    {% if error_unchanged %}
+    Состояние игры не изменилось. Исправьте число дней и попробуйте снова.
+    {% else %}
+    Уже сыгранные дни остались в игре. Проверьте текущее состояние и
+    продолжите с нового сохранённого утра.
+    {% endif %}
+  </p>
 </section>
 {% endif %}
 
@@ -128,8 +135,13 @@
       </label>
       <button class="btn" type="submit">Сгенерировать поток</button>
       <span class="bulk-hint">
+        {% if form_days|int > 0 %}
         Примерно {{ view.listings_total * form_days|int }} строк продаж за
-        {{ form_days }} дн. Действие изменит игру и не отменяется.
+        {{ form_days|int }} {{ form_days|int|plural('день', 'дня', 'дней') }}.
+        {% else %}
+        Укажите от 1 до {{ view.max_days }} дней.
+        {% endif %}
+        Действие изменит игру и не отменяется.
       </span>
     </form>
 

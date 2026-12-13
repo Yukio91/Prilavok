@@ -182,6 +182,43 @@ def test_enabled_automation_buys_stock_and_writes_events(evening_db: Path) -> No
     assert "Хлеб «Кирпичик»" in names
 
 
+def test_enabled_but_idle_automation_is_not_reported_as_worked(
+    evening_db: Path,
+) -> None:
+    with connection(evening_db) as conn:
+        conn.execute("UPDATE listings SET stock_qty = 20")
+        conn.execute(
+            """
+            UPDATE game
+            SET auto_order_enabled = 1,
+                auto_order_target_days = 0.5,
+                auto_promo_enabled = 1,
+                auto_promo_trigger_days = 30
+            WHERE id = 1
+            """
+        )
+
+    result = start_next_day(evening_db)
+
+    assert result.automation.orders == ()
+    assert result.automation.promos == ()
+    assert result.automation.orders_total == 0
+
+    with connection(evening_db) as conn:
+        event = fetch_one(
+            conn,
+            "SELECT detail FROM events WHERE day = 5 AND title = 'День 5 открыт'",
+        )
+        summary = fetch_one(
+            conn,
+            "SELECT id FROM events WHERE day = 5 AND title = 'Автоматизация дня 5'",
+        )
+    assert event is not None
+    assert "проверены при открытии утра" in event["detail"]
+    assert "Сработали включённые правила" not in event["detail"]
+    assert summary is None
+
+
 def test_progression_runs_before_automation(evening_db: Path) -> None:
     set_evening_cash(evening_db, 35_000)
     set_automation(evening_db, order=True, promo=False)

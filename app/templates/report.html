@@ -38,8 +38,10 @@
       <span class="badge badge-neutral">{{ view.lines|length }} строк продаж</span>
       {% if view.is_current %}
       <span class="badge badge-neutral">Текущий день</span>
-      {% else %}
+      {% elif view.is_latest %}
       <span class="badge badge-neutral">Последний закрытый</span>
+      {% else %}
+      <span class="badge badge-neutral">Исторический день</span>
       {% endif %}
     </div>
   </div>
@@ -78,11 +80,16 @@
 {% elif view.shell.phase == 'morning' %}
 <section class="action-banner is-neutral" role="status">
   <div class="action-banner-main">
-    <span class="action-kicker">Последний отчёт</span>
+    <span class="action-kicker">{% if view.is_latest %}Последний отчёт{% else %}Архивный отчёт{% endif %}</span>
     <strong>Сейчас идёт день {{ view.shell.day }}</strong>
     <p>
+      {% if view.is_latest %}
       Это итог последнего закрытого дня. Вернитесь на дашборд, чтобы
       управлять полками текущего утра.
+      {% else %}
+      Это итог дня {{ view.report.day }} из архива. Вернитесь на дашборд,
+      чтобы управлять полками текущего утра.
+      {% endif %}
     </p>
   </div>
   <a class="btn" href="/">К текущему дню</a>

@@ -17,6 +17,7 @@ from app.domain.progression import (
     SHOP_RENT,
     SHOP_TRAFFIC,
 )
+from app.formatting import format_ru_number
 from app.services.owner import OwnerView, load_owner_view
 
 PHASE_LABELS = {"morning": "Утро", "evening": "Вечер"}
@@ -322,14 +323,19 @@ def load_dashboard(
 
 
 def _load_day(conn: sqlite3.Connection, game: sqlite3.Row) -> sqlite3.Row:
-    if str(game["phase"]) == "morning":
+    phase = str(game["phase"])
+    if phase == "morning":
         day_row = fetch_one(conn, "SELECT * FROM days WHERE status = 'open'")
         if day_row is None:
             raise DashboardStateError("no open day")
-    else:
+    elif phase == "evening":
         day_row = fetch_one(conn, "SELECT * FROM days WHERE day = ?", (game["day"],))
         if day_row is None:
             raise DashboardStateError("current day is missing")
+        if str(day_row["status"]) != "closed":
+            raise DashboardStateError("evening day is not closed")
+    else:
+        raise DashboardStateError("unknown game phase")
 
     if int(day_row["day"]) != int(game["day"]):
         raise DashboardStateError("open day does not match game day")
@@ -638,12 +644,12 @@ def _build_progress(*, level: int, day: int, cash: int) -> ProgressView:
     cash_met = cash >= rule.min_cash
     if level == 1:
         perk = (
-            f"Трафик {SHOP_TRAFFIC:g} · аренда {SHOP_RENT} ₽/день · "
+            f"Трафик {format_ru_number(SHOP_TRAFFIC)} · аренда {SHOP_RENT} ₽/день · "
             f"+{len(rule.products)} SKU"
         )
     else:
         perk = (
-            f"Трафик {POINT_TRAFFIC:g} · аренда {POINT_RENT} ₽/день · "
+            f"Трафик {format_ru_number(POINT_TRAFFIC)} · аренда {POINT_RENT} ₽/день · "
             f"+{len(rule.products)} SKU"
         )
 

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Состояние игры недоступно · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">Состояние игры</p>
+    <h1>Не удалось открыть экран</h1>
+    <p class="lead">
+      В сохранённом состоянии игры не хватает данных или день находится в
+      несогласованном состоянии. Просмотр этого экрана недоступен, но записи
+      в SQLite не были изменены только что выполненным запросом.
+    </p>
+  </div>
+</section>
+
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Игра сейчас недоступна</span>
+    <strong>Попробуйте вернуться на дашборд</strong>
+    <p>Если дашборд тоже не открывается, восстановите базу из резервной копии.</p>
+  </div>
+  <a class="btn" href="/">На дашборд</a>
+</section>
+{% endblock %}

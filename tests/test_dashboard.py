@@ -137,7 +137,7 @@ def test_progress_shows_both_requirements(demo_db: Path) -> None:
     assert progress.cash_left == 10_071
     assert progress.day_percent == 100
     assert progress.cash_percent == 66
-    assert progress.perk == "Трафик 1.6 · аренда 350 ₽/день · +4 SKU"
+    assert progress.perk == "Трафик 1,6 · аренда 350 ₽/день · +4 SKU"
     assert [step.state for step in progress.levels] == [
         "current",
         "locked",
@@ -209,6 +209,10 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     ):
         assert name in text
     assert "−10%" in text
+    assert "Игровой мир" in text
+    assert "Один ларёк на улице" in text
+    assert "world-scene" in text
+    assert "world-art" in text
     assert "ещё 10 071 ₽" in text
     assert "Управление" in text
     assert 'href="/manage"' in text
@@ -309,6 +313,8 @@ def test_second_point_dashboard_aggregates_stores(demo_db: Path) -> None:
     assert "80–89 ₽" in text
     assert "трафик ×1,6" in text
     assert "трафик ×0,8" in text
+    assert "Сеть из двух точек" in text
+    assert text.count('class="world-store"') == 2
     assert "трёх точек" not in text
 
 
@@ -376,6 +382,27 @@ def test_day_mismatch_is_rejected(demo_db: Path) -> None:
 
     with pytest.raises(DashboardStateError, match="does not match"):
         load_dashboard(demo_db)
+
+
+def test_evening_with_open_day_is_rejected(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE game SET phase = 'evening' WHERE id = 1")
+
+    with pytest.raises(DashboardStateError, match="evening day is not closed"):
+        load_dashboard(demo_db)
+
+
+def test_inconsistent_state_renders_the_russian_error_page(demo_db: Path) -> None:
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        with connection(demo_db) as conn:
+            conn.execute("UPDATE game SET phase = 'evening' WHERE id = 1")
+        response = client.get("/")
+
+    assert response.status_code == 500
+    assert "Не удалось открыть экран" in response.text
+    assert "Игра сейчас недоступна" in response.text
+    assert 'href="/"' in response.text
 
 
 def test_missing_weights_is_rejected(demo_db: Path) -> None:

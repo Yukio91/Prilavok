@@ -230,6 +230,31 @@ def test_evening_rejects_the_form_and_hides_save(demo_db: Path) -> None:
     assert _event_count(demo_db) == 0
 
 
+def test_evening_state_is_checked_before_field_validation(demo_db: Path) -> None:
+    close_day(demo_db)
+
+    with pytest.raises(
+        AutomationSettingsStateError,
+        match="только утром",
+    ):
+        save_automation_settings(
+            demo_db,
+            order_enabled=True,
+            order_target_days="",
+            promo_enabled=False,
+            promo_discount="",
+            promo_trigger_days="",
+        )
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        post = client.post("/automation", data={})
+
+    assert post.status_code == 400
+    assert "Настройки можно менять только утром" in post.text
+    assert "Цель автозаказа" not in post.text.split("Настройки не сохранены", 1)[-1]
+
+
 def test_http_save_shows_banner_and_journal_entry(demo_db: Path) -> None:
     application = create_app(demo_db)
     with TestClient(application) as client:

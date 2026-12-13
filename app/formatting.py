@@ -23,3 +23,18 @@ def format_weight(value: float) -> str:
     """Format a demand weight with three decimals and no rounding surprises."""
     return f"{float(value):.3f}"
 
+
+def format_ru_number(value: int | float) -> str:
+    """Format a compact number with the Russian decimal comma."""
+    return f"{float(value):g}".replace(".", ",")
+
+
+def format_plural(count: int, one: str, few: str, many: str) -> str:
+    """Pick the Russian noun form matching a whole count."""
+    amount = abs(int(count))
+    if amount % 10 == 1 and amount % 100 != 11:
+        return one
+    if 2 <= amount % 10 <= 4 and not 12 <= amount % 100 <= 14:
+        return few
+    return many
+

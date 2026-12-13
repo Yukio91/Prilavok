@@ -161,6 +161,15 @@ def test_reconciliation_detects_report_and_sales_mismatches(demo_db: Path) -> No
     assert view.totals.mismatch_days == 1
     assert view.totals.difference == 0
 
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        rendered = client.get("/journal")
+
+    assert rendered.status_code == 200
+    assert "✗ расхождение" in rendered.text
+    assert "✗ 0 ₽" not in rendered.text
+    assert "Период сверки: все дни" in rendered.text
+
     with connection(demo_db) as conn:
         conn.execute(
             "UPDATE sales SET revenue = revenue + 10 "
@@ -177,6 +186,27 @@ def test_reconciliation_detects_report_and_sales_mismatches(demo_db: Path) -> No
     assert broken.totals.matches is False
     assert broken.totals.difference == 10
     assert broken.totals.mismatch_days == 1
+
+
+def test_budget_limited_event_uses_the_automation_label(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute(
+            """
+            INSERT INTO events (day, kind, title, detail)
+            VALUES (
+                4,
+                'system',
+                'Автозаказ ограничен бюджетом',
+                'Свободной кассы после аренды не хватило на нужный объём.'
+            )
+            """
+        )
+
+    view = load_journal(demo_db, query="ограничен бюджетом")
+
+    assert view.total == 1
+    assert view.entries[0].kind == "system"
+    assert view.entries[0].kind_label == "Автозаказ"
 
 
 def test_reconciliation_includes_owner_withdrawals(demo_db: Path) -> None:

@@ -11,34 +11,50 @@ from fastapi.templating import Jinja2Templates
 
 from app import __version__
 from app.db import resolve_db_path
-from app.formatting import format_money, format_signed_money, format_weight
+from app.formatting import (
+    format_money,
+    format_plural,
+    format_ru_number,
+    format_signed_money,
+    format_weight,
+)
 from app.seed_demo import ensure_demo_seed
 from app.services import management
 from app.services.automation_settings import (
     AutomationSettingsAction,
     AutomationSettingsError,
+    AutomationSettingsStateError,
     load_automation_settings,
     save_automation_settings,
 )
 from app.services.bulk_history import (
     BulkHistoryError,
+    BulkHistoryInputError,
     BulkHistoryResult,
+    BulkHistoryStateError,
     generate_bulk_history,
     load_bulk_history,
 )
-from app.services.dashboard import load_dashboard
+from app.services.dashboard import DashboardStateError, load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
 from app.services.journal import load_journal
-from app.services.management import ActionResult, ManagementError, load_management
+from app.services.management import (
+    ActionResult,
+    ManagementInputError,
+    ManagementStateError,
+    load_management,
+)
 from app.services.model import (
     ModelError,
+    ModelInputError,
     ModelResetAction,
+    ModelStateError,
     load_model,
     reset_weights,
 )
 from app.services.owner import OwnerAction, OwnerError, withdraw
-from app.services.report import ReportError, load_report
+from app.services.report import ReportError, ReportStateError, load_report
 
 BASE_DIR = Path(__file__).resolve().parent
 SQLITE_INT_MAX = 2**63 - 1
@@ -58,6 +74,20 @@ def _optional_int(raw: str | None) -> int | None:
     if not -SQLITE_INT_MAX - 1 <= value <= SQLITE_INT_MAX:
         return None
     return value
+
+
+def _required_form_int(raw: str | None) -> int:
+    """Parse a required form number, using zero as the services' invalid value."""
+    parsed = _optional_int(raw)
+    return 0 if parsed is None else parsed
+
+
+def _optional_form_int(raw: str | None) -> int | None:
+    """Parse an optional form number while keeping invalid input distinct from blank."""
+    if raw is None or not raw.strip():
+        return None
+    parsed = _optional_int(raw)
+    return 0 if parsed is None else parsed
 
 
 def _form_flag(raw: str | None) -> bool:
@@ -94,11 +124,37 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     templates.env.filters["money"] = format_money
     templates.env.filters["signed_money"] = format_signed_money
     templates.env.filters["weight"] = format_weight
+    templates.env.filters["ru_number"] = format_ru_number
+    templates.env.filters["plural"] = format_plural
 
     @application.get("/health", tags=["system"])
     def health() -> dict[str, str]:
         """Liveness probe used by Render and local checks."""
         return {"status": "ok"}
+
+    def render_state_error(request: Request, _exc: Exception) -> HTMLResponse:
+        """Show a Russian recovery page for inconsistent saved game state."""
+        return templates.TemplateResponse(
+            request=request,
+            name="error.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "error",
+                "shell": None,
+            },
+            status_code=500,
+        )
+
+    for state_error in (
+        DashboardStateError,
+        ManagementStateError,
+        AutomationSettingsStateError,
+        BulkHistoryStateError,
+        ModelStateError,
+        ReportStateError,
+    ):
+        application.exception_handler(state_error)(render_state_error)
 
     def render_dashboard(
         request: Request,
@@ -202,10 +258,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         response_class=HTMLResponse,
         tags=["actions"],
     )
-    def owner_withdraw(request: Request, amount: int = Form(...)) -> HTMLResponse:
+    def owner_withdraw(request: Request, amount: str = Form("")) -> HTMLResponse:
         """Move free morning cash from the business to the owner."""
         try:
-            action = withdraw(amount, request.app.state.db_path)
+            action = withdraw(_required_form_int(amount), request.app.state.db_path)
         except OwnerError as exc:
             return render_dashboard(
                 request,
@@ -239,46 +295,86 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @application.get("/manage", response_class=HTMLResponse, tags=["pages"])
     def management_page(request: Request) -> HTMLResponse:
-        """Render the morning purchase, price, and promo screen."""
+        """Render shelf controls in the morning and a read-only view after close."""
         return render_management(request)
 
     @application.post("/manage/purchase", response_class=HTMLResponse, tags=["actions"])
     def purchase(
         request: Request,
-        listing_id: int = Form(...),
-        qty: int = Form(...),
+        listing_id: str = Form(""),
+        qty: str = Form(""),
     ) -> HTMLResponse:
         """Buy stock for one listing and show the updated screen."""
         try:
-            action = management.purchase(request.app.state.db_path, listing_id, qty)
-        except ManagementError as exc:
+            action = management.purchase(
+                request.app.state.db_path,
+                _required_form_int(listing_id),
+                _required_form_int(qty),
+            )
+        except ManagementInputError as exc:
             return render_management(request, error=str(exc), status_code=400)
+        except ManagementStateError:
+            return render_management(
+                request,
+                error=(
+                    "Состояние дня изменилось, поэтому покупку выполнить нельзя. "
+                    "Обновите страницу и попробуйте снова."
+                ),
+                status_code=400,
+            )
         return render_management(request, action=action)
 
     @application.post("/manage/price", response_class=HTMLResponse, tags=["actions"])
     def price(
         request: Request,
-        listing_id: int = Form(...),
-        price: int = Form(...),
+        listing_id: str = Form(""),
+        price: str = Form(""),
     ) -> HTMLResponse:
         """Change one listing price and show the updated screen."""
         try:
-            action = management.set_price(request.app.state.db_path, listing_id, price)
-        except ManagementError as exc:
+            action = management.set_price(
+                request.app.state.db_path,
+                _required_form_int(listing_id),
+                _required_form_int(price),
+            )
+        except ManagementInputError as exc:
             return render_management(request, error=str(exc), status_code=400)
+        except ManagementStateError:
+            return render_management(
+                request,
+                error=(
+                    "Состояние дня изменилось, поэтому цену изменить нельзя. "
+                    "Обновите страницу и попробуйте снова."
+                ),
+                status_code=400,
+            )
         return render_management(request, action=action)
 
     @application.post("/manage/promo", response_class=HTMLResponse, tags=["actions"])
     def promo(
         request: Request,
-        listing_id: int = Form(...),
-        discount: int = Form(...),
+        listing_id: str = Form(""),
+        discount: str = Form(""),
     ) -> HTMLResponse:
         """Apply or clear one manual promo and show the updated screen."""
+        parsed_discount = _optional_int(discount)
         try:
-            action = management.set_promo(request.app.state.db_path, listing_id, discount)
-        except ManagementError as exc:
+            action = management.set_promo(
+                request.app.state.db_path,
+                _required_form_int(listing_id),
+                -1 if parsed_discount is None else parsed_discount,
+            )
+        except ManagementInputError as exc:
             return render_management(request, error=str(exc), status_code=400)
+        except ManagementStateError:
+            return render_management(
+                request,
+                error=(
+                    "Состояние дня изменилось, поэтому промо изменить нельзя. "
+                    "Обновите страницу и попробуйте снова."
+                ),
+                status_code=400,
+            )
         return render_management(request, action=action)
 
     def render_automation(
@@ -337,6 +433,8 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         *,
         result: BulkHistoryResult | None = None,
         error: str | None = None,
+        error_unchanged: bool = True,
+        form_days: str | int = 5,
         status_code: int = 200,
     ) -> HTMLResponse:
         view = load_bulk_history(request.app.state.db_path)
@@ -351,7 +449,8 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "view": view,
                 "result": result,
                 "error": error,
-                "form_days": 5,
+                "error_unchanged": error_unchanged,
+                "form_days": form_days,
             },
             status_code=status_code,
         )
@@ -372,15 +471,29 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 request.app.state.db_path,
                 days=days,
             )
+        except (BulkHistoryInputError, BulkHistoryStateError) as exc:
+            return render_bulk_history(
+                request,
+                error=str(exc),
+                form_days=days,
+                status_code=400,
+            )
         except BulkHistoryError as exc:
-            return render_bulk_history(request, error=str(exc), status_code=400)
-        return render_bulk_history(request, result=result)
+            return render_bulk_history(
+                request,
+                error=str(exc),
+                error_unchanged=False,
+                form_days=days,
+                status_code=400,
+            )
+        return render_bulk_history(request, result=result, form_days=result.days)
 
     def render_model(
         request: Request,
         *,
         action: ModelResetAction | None = None,
         error: str | None = None,
+        error_hint: str | None = None,
         status_code: int = 200,
     ) -> HTMLResponse:
         view = load_model(request.app.state.db_path)
@@ -395,6 +508,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "view": view,
                 "action": action,
                 "error": error,
+                "error_hint": error_hint,
             },
             status_code=status_code,
         )
@@ -407,11 +521,34 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @application.post("/model/reset", response_class=HTMLResponse, tags=["actions"])
     def model_reset(
         request: Request,
-        product_id: int | None = Form(None),
+        product_id: str = Form(""),
     ) -> HTMLResponse:
         """Return one product or the whole model to neutral weights."""
         try:
-            action = reset_weights(request.app.state.db_path, product_id=product_id)
+            action = reset_weights(
+                request.app.state.db_path,
+                product_id=_optional_form_int(product_id),
+            )
+        except ModelInputError as exc:
+            return render_model(
+                request,
+                error=str(exc),
+                error_hint=(
+                    "Веса на экране не изменились. Проверьте выбранный товар "
+                    "и попробуйте снова."
+                ),
+                status_code=400,
+            )
+        except ModelStateError as exc:
+            return render_model(
+                request,
+                error=str(exc),
+                error_hint=(
+                    "Веса на экране не изменились. Сброс доступен только "
+                    "утром, до расчёта нового дня."
+                ),
+                status_code=400,
+            )
         except ModelError as exc:
             return render_model(request, error=str(exc), status_code=400)
         return render_model(request, action=action)

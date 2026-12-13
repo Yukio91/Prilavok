@@ -51,6 +51,8 @@ class ReportView:
     next_day: int | None
     next_season: Season | None
     is_current: bool
+    latest_closed_day: int | None
+    is_latest: bool
 
 
 def load_report(
@@ -76,6 +78,15 @@ def load_report(
         current_row = _load_day(conn, day=game_day, status=None)
         stores = fetch_all(conn, "SELECT id, name FROM stores ORDER BY id")
         store_names = {int(row["id"]): str(row["name"]) for row in stores}
+        latest_row = fetch_one(
+            conn,
+            "SELECT MAX(day) AS day FROM days WHERE status = 'closed'",
+        )
+        latest_closed_day = (
+            None
+            if latest_row is None or latest_row["day"] is None
+            else int(latest_row["day"])
+        )
 
     target = _resolve_target(
         phase=phase,
@@ -149,6 +160,8 @@ def load_report(
         next_day=report.day + 1 if can_start_next and report else None,
         next_season=next_season,
         is_current=report is not None and report.day == game_day,
+        latest_closed_day=latest_closed_day,
+        is_latest=report is not None and report.day == latest_closed_day,
     )
 
 

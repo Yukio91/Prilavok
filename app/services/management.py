@@ -350,6 +350,10 @@ def set_price(
                 f" Скидка {listing.promo_discount}% сохраняется, "
                 f"эффективная цена {format_money(effective)} ₽."
             )
+        else:
+            promo_note = (
+                f" Промо нет, эффективная цена {format_money(effective)} ₽."
+            )
         margin_note = (
             f" Маржа {format_money(unit_margin)} ₽ с единицы ({margin_percent}%)."
             if unit_margin >= 0
