@@ -20,6 +20,7 @@ from app.domain.progression import (
     ProductTemplate,
     plan_progression,
 )
+from app.formatting import format_ru_number
 
 
 class ProgressionError(RuntimeError):
@@ -322,7 +323,8 @@ def _product_names(products: tuple[ProductTemplate, ...]) -> str:
 def _shop_detail(store: sqlite3.Row, products: tuple[ProductTemplate, ...]) -> str:
     return (
         f"«{store['name']}» вырос до магазина: трафик "
-        f"{float(store['traffic']):g} → {SHOP_TRAFFIC:g}, аренда "
+        f"{format_ru_number(float(store['traffic']))} → "
+        f"{format_ru_number(SHOP_TRAFFIC)}, аренда "
         f"{int(store['rent_per_day'])} → {SHOP_RENT} ₽/день. "
         f"Новый ассортимент (+{len(products)}): {_product_names(products)}. "
         f"Закупите новинки перед открытием."
@@ -331,7 +333,7 @@ def _shop_detail(store: sqlite3.Row, products: tuple[ProductTemplate, ...]) -> s
 
 def _point_detail(store_name: str, products: tuple[ProductTemplate, ...]) -> str:
     return (
-        f"Открыта «{store_name}»: трафик {POINT_TRAFFIC:g}, "
+        f"Открыта «{store_name}»: трафик {format_ru_number(POINT_TRAFFIC)}, "
         f"аренда {POINT_RENT} ₽/день. "
         f"Новый ассортимент (+{len(products)}): {_product_names(products)}. "
         f"Закупите новинки перед открытием."

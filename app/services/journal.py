@@ -292,7 +292,7 @@ def _load_entries(
             id=int(row["id"]),
             day=int(row["day"]),
             kind=str(row["kind"]),
-            kind_label=EVENT_KIND_LABELS.get(str(row["kind"]), str(row["kind"])),
+            kind_label=_entry_kind_label(str(row["kind"]), str(row["title"])),
             title=str(row["title"]),
             detail=str(row["detail"]),
             amount=int(row["amount"]) if row["amount"] is not None else None,
@@ -302,6 +302,13 @@ def _load_entries(
         )
         for row in rows
     ]
+
+
+def _entry_kind_label(kind: str, title: str) -> str:
+    """Use the precise business label for the budget-limit system event."""
+    if title.startswith("Автозаказ ограничен"):
+        return "Автозаказ"
+    return EVENT_KIND_LABELS.get(kind, kind)
 
 
 def _search(entries: list[JournalEntry], query: str) -> list[JournalEntry]:

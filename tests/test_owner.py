@@ -242,6 +242,43 @@ def test_dashboard_post_rejects_an_oversized_withdrawal(demo_db: Path) -> None:
     assert game is not None and game["cash"] == 19_929
 
 
+def test_dashboard_post_rejects_non_numeric_amount_without_changes(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        before = fetch_one(
+            conn,
+            """
+            SELECT
+                (SELECT cash FROM game WHERE id = 1) AS cash,
+                (SELECT COUNT(*) FROM owner_withdrawals) AS withdrawals,
+                (SELECT COUNT(*) FROM events) AS events
+            """,
+        )
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        invalid = client.post("/owner/withdraw", data={"amount": "abc"})
+        missing = client.post("/owner/withdraw", data={})
+        huge = client.post("/owner/withdraw", data={"amount": "9" * 40})
+
+    for response in (invalid, missing, huge):
+        assert response.status_code == 400
+        assert "Сумма забора должна быть целым числом" in response.text
+        assert "Деньги владельца" in response.text
+
+    with connection(demo_db) as conn:
+        after = fetch_one(
+            conn,
+            """
+            SELECT
+                (SELECT cash FROM game WHERE id = 1) AS cash,
+                (SELECT COUNT(*) FROM owner_withdrawals) AS withdrawals,
+                (SELECT COUNT(*) FROM events) AS events
+            """,
+        )
+    assert before is not None and after is not None
+    assert dict(after) == dict(before)
+
+
 def test_dashboard_post_is_rejected_in_the_evening(demo_db: Path) -> None:
     close_day(demo_db)
     application = create_app(demo_db)

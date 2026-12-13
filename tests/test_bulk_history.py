@@ -62,7 +62,6 @@ def test_view_describes_the_demo_before_generation(demo_db: Path) -> None:
     assert view.listings_total == 8
     assert view.can_generate is True
     assert view.max_days == 30
-    assert view.next_day == 4
 
 
 def test_generation_creates_a_reconciled_stream(demo_db: Path) -> None:
@@ -106,6 +105,16 @@ def test_generation_creates_a_reconciled_stream(demo_db: Path) -> None:
     ranged = load_journal(demo_db, day_from=6, day_to=7)
     assert ranged.total > 0
     assert all(6 <= entry.day <= 7 for entry in ranged.entries)
+
+
+def test_one_day_generation_uses_singular_wording(demo_db: Path) -> None:
+    result = generate_bulk_history(demo_db, days=1)
+
+    assert result.start_day == 4
+    assert result.last_closed_day == 4
+    assert result.end_day == 5
+    assert result.detail.startswith("День 4:")
+    assert "Дни 4–4" not in result.detail
 
 
 def test_invalid_day_counts_change_nothing(demo_db: Path) -> None:
@@ -167,3 +176,5 @@ def test_http_generates_the_stream_and_links_to_the_journal(demo_db: Path) -> No
     assert invalid.status_code == 400
     assert "Укажите целое число дней" in invalid.text
     assert "Поток не создан" in invalid.text
+    assert 'value="0"' in invalid.text
+    assert "Состояние игры не изменилось" in invalid.text

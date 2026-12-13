@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
-from app.formatting import format_money
+from app.formatting import format_money, format_plural
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
 from app.services.day import DayError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
-from app.services.management import ManagementError, purchase
+from app.services.management import ManagementError, ManagementInputError, purchase
 
 MIN_DAYS = 1
 MAX_DAYS = 30
@@ -41,7 +41,6 @@ class BulkHistoryView:
     listings_total: int
     can_generate: bool
     max_days: int
-    next_day: int
 
 
 @dataclass(frozen=True)
@@ -91,7 +90,6 @@ def load_bulk_history(db_path: str | Path | None = None) -> BulkHistoryView:
         listings_total=0 if listings is None else int(listings["n"]),
         can_generate=shell.phase == "morning",
         max_days=MAX_DAYS,
-        next_day=shell.day,
     )
 
 
@@ -135,7 +133,7 @@ def generate_bulk_history(
             last_closed = report.day
             start_next_day(path)
             completed += 1
-    except (DayError, DayCycleError) as exc:
+    except (DayError, DayCycleError, ManagementError) as exc:
         raise BulkHistoryError(
             f"Генерация остановилась после {completed} из {requested} дней: {exc}"
         ) from exc
@@ -167,11 +165,16 @@ def generate_bulk_history(
     sales = int(counts["sales"])
     events = int(counts["events"]) - events_before
     level_label = LEVEL_LABELS[level]
+    period_label = (
+        f"День {start_day}"
+        if start_day == last_closed
+        else f"Дни {start_day}–{last_closed}"
+    )
     detail = (
-        f"Дни {start_day}–{last_closed}: {purchases} "
-        f"{_plural(purchases, 'закупка', 'закупки', 'закупок')}, {sales} "
-        f"{_plural(sales, 'строка', 'строки', 'строк')} продаж и {events} "
-        f"{_plural(events, 'новое событие', 'новых события', 'новых событий')}. "
+        f"{period_label}: {purchases} "
+        f"{format_plural(purchases, 'закупка', 'закупки', 'закупок')}, {sales} "
+        f"{format_plural(sales, 'строка', 'строки', 'строк')} продаж и {events} "
+        f"{format_plural(events, 'новое событие', 'новых события', 'новых событий')}. "
         f"Касса {format_money(cash_before)} → {format_money(cash_after)} ₽. "
         f"Сейчас утро дня {end_day}, уровень «{level_label}»."
     )
@@ -190,15 +193,6 @@ def generate_bulk_history(
         level_label=level_label,
         detail=detail,
     )
-
-
-def _plural(count: int, one: str, few: str, many: str) -> str:
-    """Pick the Russian noun form for a whole count."""
-    if count % 10 == 1 and count % 100 != 11:
-        return one
-    if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
-        return few
-    return many
 
 
 def _parse_days(value: str | int) -> int:
@@ -254,7 +248,7 @@ def _restock_shelves(path: Path) -> None:
             continue
         try:
             purchase(path, int(listing["id"]), qty)
-        except ManagementError:
+        except ManagementInputError:
             # The budget or a concurrent action invalidated this line.
             continue
         remaining -= qty * cost

@@ -54,7 +54,7 @@
 <section class="action-banner is-error" role="alert">
   <span class="action-kicker">Действие не выполнено</span>
   <strong>{{ error }}</strong>
-  <p>Веса на экране не изменились. Проверьте фазу дня и попробуйте снова.</p>
+  <p>{{ error_hint or "Веса на экране не изменились. Проверьте фазу дня и попробуйте снова." }}</p>
 </section>
 {% endif %}
 
@@ -106,7 +106,7 @@
   <ul class="model-rules">
     <li><strong>EMA α = 0.15</strong> — за день вес сдвигается на 15% к цели, без резких скачков.</li>
     <li><strong>Диапазон 0.2–2.0</strong> — модель не может «сломать» фактор одним удачным днём.</li>
-    <li><strong>Причина в журнале</strong> — у каждого изменения есть факт, прогноз и объяснение.</li>
+    <li><strong>Причина в журнале</strong> — автоматические сдвиги объясняют факт, прогноз и причину; ручные сбросы описаны отдельно.</li>
   </ul>
 </section>
 
@@ -114,7 +114,7 @@
   {% for factor in view.factors %}
   <article class="factor-card">
     <div class="factor-card-top">
-      <span class="factor-title">{{ factor.title }}</span>
+      <span class="factor-title">{{ factor.title }}<small class="factor-average-label">среднее</small></span>
       <strong class="factor-value">{{ factor.average|weight }}</strong>
     </div>
     <span class="factor-range">от {{ factor.minimum|weight }} до {{ factor.maximum|weight }}</span>
@@ -134,7 +134,7 @@
         <div>
           <span class="card-kicker">Текущие параметры</span>
           <h2>Веса по товарам</h2>
-          <p class="panel-sub">Изменения копятся после каждого закрытия дня</p>
+          <p class="panel-sub">Автоматически после закрытия дня; ручной сброс отмечен в истории</p>
         </div>
         <span class="badge badge-neutral">{{ view.totals.changed }} из {{ view.totals.weights }} изменены</span>
       </header>
@@ -147,8 +147,7 @@
               {% for factor in view.factors %}
               <th class="num">{{ factor.title }}</th>
               {% endfor %}
-              <th>Обновлено</th>
-              <th></th>
+              <th>Сброс</th>
             </tr>
           </thead>
           <tbody>
@@ -163,14 +162,11 @@
               {% for cell in row.cells %}
               <td class="num">
                 <span class="weight-cell weight-{{ cell.direction }}">
-                  {% if cell.direction == 'up' %}▲{% elif cell.direction == 'down' %}▼{% else %}={% endif %}
-                  {{ cell.value|weight }}
+                  <span>{% if cell.direction == 'up' %}▲{% elif cell.direction == 'down' %}▼{% else %}={% endif %} {{ cell.value|weight }}</span>
+                  <small>день {{ cell.updated_day }}</small>
                 </span>
               </td>
               {% endfor %}
-              <td>
-                <span class="muted">день {{ row.updated_day }}</span>
-              </td>
               <td class="num">
                 {% if view.can_reset and row.changed_count > 0 %}
                 <form method="post" action="/model/reset">
@@ -249,7 +245,7 @@
     <div>
       <span class="card-kicker">История</span>
       <h2>Как менялись веса</h2>
-      <p class="panel-sub">Каждое изменение объясняет факт, прогноз и причину сдвига</p>
+      <p class="panel-sub">Автоматические сдвиги объясняют факт, прогноз и причину; ручные сбросы помечены отдельно</p>
     </div>
     <span class="badge badge-neutral">{{ view.history_total }} записей</span>
   </header>

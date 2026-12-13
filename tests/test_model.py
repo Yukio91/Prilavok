@@ -65,6 +65,9 @@ def test_model_page_http_markup(demo_db: Path) -> None:
         "Веса по товарам",
         "EMA α = 0.15",
         "диапазон 0.2–2.0",
+        "среднее",
+        "день 3",
+        "Автоматические сдвиги объясняют факт",
         "Как менялись веса",
         "Сбросить все веса",
         "Хлеб «Кирпичик»",
@@ -136,6 +139,14 @@ def test_reset_one_product_touches_only_its_weights(demo_db: Path) -> None:
     before = load_model(demo_db)
     bread = next(row for row in before.rows if row.sku == "BREAD")
     assert bread.changed_count > 0
+    changed_factors = {
+        cell.factor for cell in bread.cells if abs(cell.value - 1.0) >= 0.0005
+    }
+    unchanged_before = {
+        cell.factor: (cell.value, cell.updated_day)
+        for cell in bread.cells
+        if cell.factor not in changed_factors
+    }
 
     action = reset_weights(demo_db, product_id=bread.product_id)
 
@@ -149,6 +160,14 @@ def test_reset_one_product_touches_only_its_weights(demo_db: Path) -> None:
     updated = next(row for row in after.rows if row.sku == "BREAD")
     assert updated.changed_count == 0
     assert all(cell.value == 1.0 for cell in updated.cells)
+    assert {
+        cell.factor for cell in updated.cells if cell.updated_day == 4
+    } == changed_factors
+    assert {
+        cell.factor: (cell.value, cell.updated_day)
+        for cell in updated.cells
+        if cell.factor in unchanged_before
+    } == unchanged_before
     assert after.totals.changed == before.totals.changed - bread.changed_count
 
     with connection(demo_db) as conn:
@@ -183,12 +202,23 @@ def test_reset_is_rejected_in_the_evening(demo_db: Path) -> None:
     application = create_app(demo_db)
     with TestClient(application) as client:
         response = client.get("/model")
+        post = client.post("/model/reset", data={})
 
     assert response.status_code == 200
     text = response.text
     assert "Модель зафиксирована" in text
     assert "Сброс доступен утром" in text
     assert 'action="/model/reset"' not in text
+    assert post.status_code == 400
+    assert "только утром" in post.text
+    assert "Сброс доступен только утром" in post.text
+
+    with connection(demo_db) as conn:
+        reset_events = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n FROM events WHERE title LIKE 'Сброс веса%'",
+        )
+    assert reset_events is not None and int(reset_events["n"]) == 0
 
 
 def test_reset_before_close_restarts_learning_from_neutral(demo_db: Path) -> None:
@@ -239,3 +269,67 @@ def test_http_reset_one_product(demo_db: Path) -> None:
     assert response.status_code == 200
     assert f"Сброс модели: {bread.name}" in response.text
     assert f"весов изменено {bread.changed_count}" in response.text
+
+
+def test_http_non_numeric_product_is_a_russian_400_without_cash_change(
+    demo_db: Path,
+) -> None:
+    cash_before = load_dashboard(demo_db).shell.cash
+    weights_before = load_model(demo_db).totals.changed
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        invalid = client.post("/model/reset", data={"product_id": "abc"})
+        huge = client.post("/model/reset", data={"product_id": "9" * 40})
+
+    for response in (invalid, huge):
+        assert response.status_code == 400
+        assert "Товар для сброса не найден" in response.text
+        assert "Проверьте выбранный товар" in response.text
+
+    assert load_dashboard(demo_db).shell.cash == cash_before
+    assert load_model(demo_db).totals.changed == weights_before
+
+
+def test_model_history_can_be_empty(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("DELETE FROM events WHERE kind = 'weight'")
+
+    view = load_model(demo_db)
+    assert view.history == ()
+    assert view.history_total == 0
+    assert view.history_truncated is False
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        response = client.get("/model")
+
+    assert response.status_code == 200
+    assert "Изменений пока нет" in response.text
+
+
+def test_model_history_is_truncated_to_the_latest_limit(demo_db: Path) -> None:
+    product_id = load_model(demo_db).rows[0].product_id
+    with connection(demo_db) as conn:
+        conn.executemany(
+            """
+            INSERT INTO events
+                (day, kind, title, detail, product_id, factor, old_value, new_value)
+            VALUES (4, 'weight', ?, ?, ?, 'price', 1.0, 1.001)
+            """,
+            [
+                (
+                    f"Тестовое изменение веса {index}",
+                    f"Проверка обрезки истории модели {index}.",
+                    product_id,
+                )
+                for index in range(70)
+            ],
+        )
+
+    view = load_model(demo_db)
+
+    assert view.history_total > 60
+    assert len(view.history) == 60
+    assert view.history_truncated is True
+    assert view.history[0].detail == "Проверка обрезки истории модели 69."

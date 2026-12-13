@@ -51,6 +51,8 @@ def test_morning_report_shows_the_latest_closed_day(demo_db: Path) -> None:
     assert view.next_day is None
     assert view.next_season is None
     assert view.is_current is False
+    assert view.latest_closed_day == 3
+    assert view.is_latest is True
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
     assert view.shell.cash == 19_929
@@ -78,6 +80,7 @@ def test_evening_report_shows_the_current_day(evening_db: Path) -> None:
     assert view.next_season.factor == 1.10
     assert view.next_season.label == "Пятница, начало выходных"
     assert view.is_current is True
+    assert view.is_latest is True
     assert view.shell.phase == "evening"
     assert view.shell.cash == 24_961
 
@@ -88,7 +91,18 @@ def test_report_accepts_explicit_day(demo_db: Path) -> None:
     assert view.report is not None
     assert view.report.day == 2
     assert view.is_current is False
+    assert view.latest_closed_day == 3
+    assert view.is_latest is False
     assert view.can_start_next is False
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        response = client.get("/report?day=2")
+
+    assert response.status_code == 200
+    assert "Исторический день" in response.text
+    assert "Последний закрытый" not in response.text
+    assert "Архивный отчёт" in response.text
 
 
 def test_report_rejects_an_open_day(demo_db: Path) -> None:

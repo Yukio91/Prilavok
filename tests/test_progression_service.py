@@ -116,7 +116,7 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
     assert opening.title == "Магазин открыт"
     assert opening.store_name == "Магазин на Садовой"
     assert opening.products == tuple(product.name for product in SHOP_PRODUCTS)
-    assert "трафик 1 → 1.6" in opening.detail
+    assert "трафик 1 → 1,6" in opening.detail
     assert "аренда 150 → 350" in opening.detail
     assert "Сыр «Российский» 200 г" in opening.detail
 
@@ -262,7 +262,7 @@ def test_high_cash_opens_the_whole_chain_and_full_assortment(
     assert point_listings is not None and point_listings["n"] == 16
     assert event is not None
     assert event["store_id"] == point["id"]
-    assert "трафик 0.8" in event["detail"]
+    assert "трафик 0,8" in event["detail"]
     assert "аренда 250 ₽/день" in event["detail"]
     assert "Новый ассортимент (+4)" in event["detail"]
 

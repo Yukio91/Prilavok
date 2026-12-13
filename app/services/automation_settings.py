@@ -126,15 +126,6 @@ def save_automation_settings(
     promo_trigger_days: str | float,
 ) -> AutomationSettingsAction:
     """Validate and save both rules in one morning transaction."""
-    target_days = _parse_days(
-        order_target_days,
-        "Цель автозаказа",
-    )
-    trigger_days = _parse_days(
-        promo_trigger_days,
-        "Порог автопромо",
-    )
-    discount = _parse_discount(promo_discount)
     path = resolve_db_path(db_path)
 
     with connection(path) as conn:
@@ -148,6 +139,16 @@ def save_automation_settings(
                 "Настройки можно менять только утром. "
                 "Вернитесь на дашборд или откройте новый день."
             )
+
+        target_days = _parse_days(
+            order_target_days,
+            "Цель автозаказа",
+        )
+        trigger_days = _parse_days(
+            promo_trigger_days,
+            "Порог автопромо",
+        )
+        discount = _parse_discount(promo_discount)
 
         old = AutomationSettings(
             order_enabled=int(game["auto_order_enabled"]) == 1,

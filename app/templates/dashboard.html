@@ -62,7 +62,7 @@
     <strong>День {{ started_day }} открыт</strong>
     <p>
       Касса и полки перенесены. Развитие и включённые правила автоматизации
-      уже применены — подробности в журнале ниже.
+      проверены при открытии утра — подробности в журнале ниже.
     </p>
   </div>
 </section>
@@ -134,6 +134,87 @@
     <span class="kpi-note">Прогноз спроса покрыт полностью</span>
   </article>
   {% endif %}
+</section>
+
+<section class="panel world-scene" aria-labelledby="world-scene-title">
+  <div class="world-scene-copy">
+    <span class="card-kicker">Игровой мир</span>
+    <h2 id="world-scene-title">
+      {% if view.shell.level == 1 %}
+      Один ларёк на улице
+      {% elif view.shell.level == 2 %}
+      Магазин вместо ларька
+      {% else %}
+      Сеть из двух точек
+      {% endif %}
+    </h2>
+    <p>
+      Покупатели приходят за товарами с полок: цена, сезон, скидки и наличие
+      меняют спрос в течение дня.
+    </p>
+    <div class="head-badges world-store-badges">
+      {% for store in view.stores %}
+      <span class="badge badge-neutral">{{ store.name }} · трафик ×{{ store.traffic|ru_number }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <svg
+    class="world-art"
+    viewBox="0 0 720 230"
+    role="img"
+    aria-label="Витрины точек: {{ view.stores|map(attribute='name')|join(', ') }}"
+    focusable="false"
+  >
+    <rect class="world-sky" x="0" y="0" width="720" height="230" rx="18"></rect>
+    <circle class="world-sun" cx="652" cy="42" r="24"></circle>
+    <ellipse class="world-cloud" cx="96" cy="42" rx="42" ry="13"></ellipse>
+    <ellipse class="world-cloud" cx="128" cy="35" rx="30" ry="11"></ellipse>
+    <ellipse class="world-cloud" cx="548" cy="58" rx="36" ry="11"></ellipse>
+    <circle class="world-tree-top" cx="500" cy="112" r="34"></circle>
+    <rect class="world-tree-trunk" x="494" y="134" width="12" height="56"></rect>
+    <circle class="world-tree-top" cx="654" cy="126" r="28"></circle>
+    <rect class="world-tree-trunk" x="649" y="144" width="10" height="46"></rect>
+    <rect class="world-ground" x="0" y="190" width="720" height="40"></rect>
+    <path class="world-path" d="M0 210 L720 202"></path>
+
+    {% for store in view.stores %}
+    <g class="world-store" transform="translate({{ 55 if view.stores|length == 1 else 25 + loop.index0 * 340 }} 38)">
+      <polygon class="world-roof" points="18,58 140,16 262,58"></polygon>
+      <rect class="world-building" x="35" y="56" width="210" height="134" rx="12"></rect>
+      <rect class="world-sign" x="82" y="68" width="116" height="24" rx="8"></rect>
+      <path class="world-awning" d="M45 98 L235 98 L224 120 L56 120 Z"></path>
+      <path class="world-awning-stripe" d="M88 98 L106 98 L102 120 L86 120 Z"></path>
+      <path class="world-awning-stripe" d="M137 98 L155 98 L152 120 L135 120 Z"></path>
+      <path class="world-awning-stripe" d="M186 98 L204 98 L201 120 L184 120 Z"></path>
+      <rect class="world-window" x="50" y="128" width="48" height="38" rx="6"></rect>
+      <rect class="world-window" x="182" y="128" width="48" height="38" rx="6"></rect>
+      <rect class="world-door" x="119" y="124" width="42" height="66" rx="7"></rect>
+      <circle class="world-door-knob" cx="150" cy="160" r="3"></circle>
+      <rect class="world-crate world-crate-a" x="42" y="174" width="34" height="16" rx="3"></rect>
+      <rect class="world-crate world-crate-b" x="204" y="174" width="34" height="16" rx="3"></rect>
+
+      <g transform="translate(18 0)">
+        <g class="shopper shopper-a">
+          <circle class="shopper-head" cx="14" cy="154" r="10"></circle>
+          <rect class="shopper-body" x="4" y="165" width="20" height="25" rx="9"></rect>
+        </g>
+      </g>
+      <g transform="translate(238 0)">
+        <g class="shopper shopper-b" style="animation-delay:-0.8s">
+          <circle class="shopper-head" cx="14" cy="158" r="9"></circle>
+          <rect class="shopper-body" x="5" y="168" width="18" height="22" rx="8"></rect>
+        </g>
+      </g>
+      <g transform="translate(252 0)">
+        <g class="shopper shopper-c" style="animation-delay:-1.6s">
+          <circle class="shopper-head" cx="12" cy="162" r="8"></circle>
+          <rect class="shopper-body" x="4" y="171" width="16" height="19" rx="7"></rect>
+        </g>
+      </g>
+    </g>
+    {% endfor %}
+  </svg>
 </section>
 
 <div class="dashboard-grid">

@@ -295,6 +295,7 @@ def test_price_can_go_below_cost(demo_db: Path) -> None:
     action = set_price(demo_db, bread.listing_id, 20)
 
     assert "ниже закупки на 8 ₽" in action.detail
+    assert "Промо нет, эффективная цена 20 ₽" in action.detail
     updated = load_management(demo_db)
     bread = row_by_sku(updated.rows, "BREAD")
     assert bread.unit_margin == -8
@@ -444,6 +445,7 @@ def test_actions_are_blocked_after_close(demo_db: Path) -> None:
     for response in (purchase_response, price_response, promo_response):
         assert response.status_code == 400
         assert "День закрыт" in response.text
+        assert "day is already closed" not in response.text
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
@@ -456,6 +458,68 @@ def test_actions_are_blocked_after_close(demo_db: Path) -> None:
         )
         assert listing is not None
         assert (listing["price"], listing["promo_discount"]) == (42, 0)
+
+
+def test_non_numeric_management_forms_are_russian_400s(demo_db: Path) -> None:
+    view = load_management(demo_db)
+    bread = row_by_sku(view.rows, "BREAD")
+    with connection(demo_db) as conn:
+        before = fetch_one(
+            conn,
+            """
+            SELECT
+                (SELECT cash FROM game WHERE id = 1) AS cash,
+                (SELECT price FROM listings WHERE id = ?) AS price,
+                (SELECT stock_qty FROM listings WHERE id = ?) AS stock,
+                (SELECT COUNT(*) FROM events) AS events,
+                (SELECT COUNT(*) FROM purchases) AS purchases
+            """,
+            (bread.listing_id, bread.listing_id),
+        )
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        purchase_response = client.post(
+            "/manage/purchase",
+            data={"listing_id": "abc", "qty": "1"},
+        )
+        price_response = client.post(
+            "/manage/price",
+            data={"listing_id": bread.listing_id, "price": ""},
+        )
+        promo_response = client.post(
+            "/manage/promo",
+            data={"listing_id": bread.listing_id, "discount": "abc"},
+        )
+        missing_response = client.post("/manage/purchase", data={})
+
+    for response in (
+        purchase_response,
+        price_response,
+        promo_response,
+        missing_response,
+    ):
+        assert response.status_code == 400
+        assert "Действие не выполнено" in response.text
+    assert "положительным целым числом" in purchase_response.text
+    assert "положительным целым числом" in price_response.text
+    assert "Скидка должна быть" in promo_response.text
+
+    with connection(demo_db) as conn:
+        after = fetch_one(
+            conn,
+            """
+            SELECT
+                (SELECT cash FROM game WHERE id = 1) AS cash,
+                (SELECT price FROM listings WHERE id = ?) AS price,
+                (SELECT stock_qty FROM listings WHERE id = ?) AS stock,
+                (SELECT COUNT(*) FROM events) AS events,
+                (SELECT COUNT(*) FROM purchases) AS purchases
+            """,
+            (bread.listing_id, bread.listing_id),
+        )
+    assert before is not None and after is not None
+    assert dict(after) == dict(before)
 
 
 def test_manual_purchase_flows_into_close_day(demo_db: Path) -> None:

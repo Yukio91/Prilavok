@@ -317,8 +317,10 @@
           <td>
             {% if day.matches %}
             <span class="reconcile-ok">✓ сходится</span>
-            {% else %}
+            {% elif day.difference != 0 %}
             <span class="reconcile-bad">✗ {{ day.difference|signed_money }} ₽</span>
+            {% else %}
+            <span class="reconcile-bad">✗ расхождение</span>
             {% endif %}
           </td>
         </tr>
@@ -342,8 +344,10 @@
           <td>
             {% if view.totals.matches %}
             <span class="reconcile-ok">✓ сходится</span>
-            {% else %}
+            {% elif view.totals.difference != 0 %}
             <span class="reconcile-bad">✗ {{ view.totals.difference|signed_money }} ₽</span>
+            {% else %}
+            <span class="reconcile-bad">✗ расхождение</span>
             {% endif %}
           </td>
         </tr>
@@ -351,9 +355,10 @@
     </table>
   </div>
   <footer class="panel-foot">
-    Старт − закупки − забрано + выручка − аренда = конец. Записи:
-    <code>purchases</code>, <code>sales</code>, <code>owner_withdrawals</code>;
-    поля отчёта сверяются с их суммами.
+    Период сверки: {{ view.period_label }}. Формула:
+    старт − закупки − забрано + выручка − аренда = конец. Сверка считается
+    по строкам закупок, продаж и заборов владельца; поля отчёта сравниваются
+    с их суммами.
   </footer>
   {% else %}
   <div class="panel-body empty-state">
