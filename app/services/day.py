@@ -14,6 +14,7 @@ from app.domain.truth import true_strengths
 from app.services.daily_events import load_daily_event_locked
 from app.services.goal import evaluate_goal_locked
 from app.services.ledger import (
+    event_fees_for_day,
     investments_for_day,
     live_demand_snapshot,
     live_served,
@@ -76,6 +77,7 @@ class DayReport:
     end_cash: int
     lines: tuple[DayLine, ...]
     investments: int = 0
+    event_fees: int = 0
 
 
 def close_day(db_path: str | Path | None = None) -> DayReport:
@@ -112,6 +114,7 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         purchases_cost = _purchases_cost(conn, day)
         withdrawn = withdrawn_for_day(conn, day)
         investments = investments_for_day(conn, day)
+        event_fees = event_fees_for_day(conn, day)
         live_revenue = sum(values[2] for values in served.values())
         if str(game["outcome"]) != "active":
             raise DayStateError(
@@ -125,7 +128,12 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         start_cash = int(day_row["start_cash"])
         game_cash = int(game["cash"])
         expected_cash = (
-            start_cash - purchases_cost - investments - withdrawn + live_revenue
+            start_cash
+            - purchases_cost
+            - investments
+            - event_fees
+            - withdrawn
+            + live_revenue
         )
         if game_cash != expected_cash:
             raise DayStateError(
@@ -152,6 +160,7 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
             purchases_cost=purchases_cost,
             withdrawn=withdrawn,
             investments=investments,
+            event_fees=event_fees,
             rent=rent,
             end_cash=end_cash,
         )
@@ -233,6 +242,7 @@ def get_day_report(
             end_cash=int(day_row["end_cash"]),
             lines=lines,
             investments=investments_for_day(conn, day),
+            event_fees=event_fees_for_day(conn, day),
         )
 
 
@@ -599,7 +609,8 @@ def _build_report(
     purchases_cost: int,
     withdrawn: int,
     investments: int,
-    rent: int,
+    event_fees: int = 0,
+    rent: int = 0,
     end_cash: int,
 ) -> DayReport:
     totals = simulation.totals
@@ -641,4 +652,5 @@ def _build_report(
             for line in simulation.lines
         ),
         investments=investments,
+        event_fees=event_fees,
     )

@@ -332,7 +332,7 @@ def test_two_mornings_in_a_row_follow_the_calendar(evening_db: Path) -> None:
 
     closed = close_day(evening_db)
     assert closed.day == 5
-    assert closed.end_cash == 24_975 + closed.revenue - closed.rent
+    assert closed.end_cash == 24_975 + closed.revenue - closed.rent - closed.event_fees
 
     second = start_next_day(evening_db)
     assert second.previous_day == 5

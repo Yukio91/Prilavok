@@ -133,9 +133,10 @@
       {% for option in view.pending_event.options %}
       <form method="post" action="/events/choose">
         <input type="hidden" name="choice" value="{{ option.choice }}">
-        <button class="daily-event-choice" type="submit">
+        <button class="daily-event-choice" type="submit" {% if not option.affordable %}disabled{% endif %}>
           <strong>{{ option.title }}</strong>
           <small>{{ option.detail }}</small>
+          {% if option.fee %}<small>{% if option.affordable %}С кассы спишется {{ option.fee|money }} ₽{% else %}Не хватает денег в кассе{% endif %}</small>{% endif %}
         </button>
       </form>
       {% endfor %}

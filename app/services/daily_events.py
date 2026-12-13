@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app.db import connection, fetch_one, resolve_db_path
+from app.formatting import format_money
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,8 @@ class DailyEventOption:
     choice: str
     title: str
     detail: str
+    fee: int = 0
+    affordable: bool = True
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,8 @@ class DailyEventAction:
     title: str
     detail: str
     event_id: int
+    fee: int = 0
+    cash_after: int | None = None
 
 
 class DailyEventError(RuntimeError):
@@ -76,7 +81,8 @@ EVENT_SPECS: dict[str, _EventSpec] = {
             DailyEventOption(
                 choice="neighbor",
                 title="Взять партию у соседа",
-                detail="+4 единицы на самую пустую полку",
+                detail="+4 единицы на самую пустую полку · плата 400 ₽ с кассы",
+                fee=400,
             ),
             DailyEventOption(
                 choice="wait",
@@ -96,7 +102,8 @@ EVENT_SPECS: dict[str, _EventSpec] = {
             DailyEventOption(
                 choice="stand",
                 title="Поставить стенд у входа",
-                detail="автопромо 5% на полки без промо на сегодня",
+                detail="автопромо 5% на полки без промо на сегодня · плата 500 ₽ с кассы",
+                fee=500,
             ),
             DailyEventOption(
                 choice="skip",
@@ -116,7 +123,8 @@ EVENT_SPECS: dict[str, _EventSpec] = {
             DailyEventOption(
                 choice="shade",
                 title="Переложить товар в тень",
-                detail="+2 единицы на самую пустую скоропортящуюся полку",
+                detail="+2 единицы на самую пустую скоропортящуюся полку · плата 300 ₽ с кассы",
+                fee=300,
             ),
             DailyEventOption(
                 choice="sun",
@@ -189,6 +197,11 @@ def load_daily_event_locked(
     spec = EVENT_SPECS.get(str(row["code"]))
     if spec is None:
         raise DailyEventStateError("daily event code is unsupported")
+    game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
+    cash = int(game["cash"]) if game is not None else 0
+    options = tuple(
+        replace(option, affordable=cash >= option.fee) for option in spec.options
+    )
     return DailyEventView(
         day=int(row["day"]),
         code=spec.code,
@@ -196,7 +209,7 @@ def load_daily_event_locked(
         detail=str(row["detail"]),
         status=str(row["status"]),
         choice=None if row["choice"] is None else str(row["choice"]),
-        options=spec.options,
+        options=options,
     )
 
 
@@ -229,7 +242,34 @@ def resolve_daily_event(
         if option is None:
             raise DailyEventInputError("Выберите один из двух предложенных вариантов.")
 
+        cash_before = int(game["cash"])
+        if option.fee > cash_before:
+            raise DailyEventInputError(
+                f"Не хватает денег: вариант «{option.title}» стоит "
+                f"{format_money(option.fee)} ₽, а в кассе "
+                f"{format_money(cash_before)} ₽. Выберите бесплатный вариант."
+            )
+
         consequence, product_id = _apply_choice(conn, event.code, choice)
+        cash_after = cash_before
+        if option.fee:
+            cash_after = cash_before - option.fee
+            conn.execute(
+                """
+                INSERT INTO event_fees (day, code, choice, amount)
+                VALUES (?, ?, ?, ?)
+                """,
+                (day, event.code, choice, option.fee),
+            )
+            conn.execute(
+                "UPDATE game SET cash = ?, updated_at = datetime('now') "
+                "WHERE id = 1",
+                (cash_after,),
+            )
+            consequence += (
+                f" Оплачено с кассы {format_money(option.fee)} ₽, "
+                f"осталось {format_money(cash_after)} ₽."
+            )
         detail = (
             f"{event.detail} Выбрано: {option.title}. "
             f"Последствие: {consequence}"
@@ -245,10 +285,16 @@ def resolve_daily_event(
         )
         cursor = conn.execute(
             """
-            INSERT INTO events (day, kind, title, detail, product_id)
-            VALUES (?, 'event', ?, ?, ?)
+            INSERT INTO events (day, kind, title, detail, product_id, amount)
+            VALUES (?, 'event', ?, ?, ?, ?)
             """,
-            (day, f"Событие дня: {event.title}", detail, product_id),
+            (
+                day,
+                f"Событие дня: {event.title}",
+                detail,
+                product_id,
+                -option.fee if option.fee else None,
+            ),
         )
         return DailyEventAction(
             day=day,
@@ -257,6 +303,8 @@ def resolve_daily_event(
             title=event.title,
             detail=detail,
             event_id=int(cursor.lastrowid),
+            fee=option.fee,
+            cash_after=cash_after,
         )
 
 

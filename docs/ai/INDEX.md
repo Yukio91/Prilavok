@@ -32,3 +32,4 @@
 | 2026-12-13 | T26 | [2026-12-13-t26-acceptance-toasts.md](2026-12-13-t26-acceptance-toasts.md) | Чек-лист приёмки из БД, тосты событий, ревью |
 | 2026-12-13 | T27 | [2026-12-13-t27-progression-criteria.md](2026-12-13-t27-progression-criteria.md) | Критерии развития по выручке/продажам/прибыли, ревью |
 | 2026-12-13 | T28 | [2026-12-13-t28-automation-scopes.md](2026-12-13-t28-automation-scopes.md) | Области автоматизации, резерв кассы, пропуски, ревью |
+| 2026-12-13 | T29 | [2026-12-13-t29-event-tradeoffs.md](2026-12-13-t29-event-tradeoffs.md) | Платные варианты событий, event_fees, компактный README, ревью |

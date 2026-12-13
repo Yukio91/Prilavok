@@ -53,7 +53,7 @@
 | T26 | Чек-лист приёмки и тосты | P0 | done | `feat/T26-acceptance-toasts` |
 | T27 | Богатые критерии развития бизнеса | P1 | done | `feat/T27-progression-criteria` |
 | T28 | Области автоматизации и резерв кассы | P1 | done | `feat/T28-automation-scopes` |
-| T29 | Платные трейд-оффы утренних событий | P1 | review | `feat/T29-event-tradeoffs` |
+| T29 | Платные трейд-оффы утренних событий | P1 | done | `feat/T29-event-tradeoffs` |
 | T30 | Компактный интерфейс: главное без прокрутки | P1 | doing | `feat/T30-compact-dashboard` |
 
 Порядок после T13: T20 → T14 → T15 → T22 → T21 → T16 → T18.
