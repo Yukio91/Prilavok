@@ -52,7 +52,7 @@
 | T25 | Живые покупатели и построчные продажи | P0 | done | `feat/T25-live-buyers` |
 | T26 | Чек-лист приёмки и тосты | P0 | done | `feat/T26-acceptance-toasts` |
 | T27 | Богатые критерии развития бизнеса | P1 | done | `feat/T27-progression-criteria` |
-| T28 | Области автоматизации и резерв кассы | P1 | review | `feat/T28-automation-scopes` |
+| T28 | Области автоматизации и резерв кассы | P1 | done | `feat/T28-automation-scopes` |
 
 Порядок после T13: T20 → T14 → T15 → T22 → T21 → T16 → T18.
 T20–T22 добавлены после сверки с ТЗ «От ларька до торговой сети»:
