@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Модель · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Модель спроса</h1>
+    <p class="lead">
+      Модель учится на итогах каждого дня: сравнивает прогноз с фактическими
+      продажами и плавно меняет вес фактора. Веса влияют только на будущий
+      спрос — закрытые дни, отчёты и касса не пересчитываются.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.shell.season_label }}</span>
+      <span class="badge badge-neutral">{{ view.totals.products }} SKU</span>
+      <span class="badge badge-neutral">{{ view.totals.weights }} весов</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Обучение модели</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.totals.changed }}</strong>
+    <span class="head-note">
+      {% if view.totals.changed > 0 %}
+      весов отличаются от нейтрального 1.000
+      {% else %}
+      все веса нейтральные
+      {% endif %}
+    </span>
+    <div class="head-card-foot">
+      <span>EMA α = 0.15</span>
+      <span>диапазон 0.2–2.0</span>
+    </div>
+  </aside>
+</section>
+
+{% if action %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Готово · день {{ view.shell.day }}</span>
+    <strong>{{ action.title }}</strong>
+    <p>{{ action.detail }}</p>
+  </div>
+  <span class="action-count positive">{{ action.changed }}<small>весов</small></span>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Действие не выполнено</span>
+  <strong>{{ error }}</strong>
+  <p>Веса на экране не изменились. Проверьте фазу дня и попробуйте снова.</p>
+</section>
+{% endif %}
+
+{% if view.shell.phase != 'morning' %}
+<section class="action-banner is-neutral" role="status">
+  <span class="action-kicker">Модель зафиксирована</span>
+  <strong>День закрыт: веса дня {{ view.shell.day }} уже применены к прогнозу.</strong>
+  <p>Сброс откроется с новым утром, чтобы изменения вступили в силу до расчёта следующего дня.</p>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Показатели модели">
+  <article class="kpi-card">
+    <span class="kpi-label">Весов в модели</span>
+    <strong class="kpi-value">{{ view.totals.weights }}</strong>
+    <span class="kpi-note">{{ view.totals.products }} товаров × {{ view.factors|length }} фактора</span>
+  </article>
+
+  <article class="kpi-card {% if view.totals.changed > 0 %}is-good{% endif %}">
+    <span class="kpi-label">Обучены на данных</span>
+    <strong class="kpi-value">{{ view.totals.changed }}</strong>
+    <span class="kpi-note">Веса отличаются от 1.000</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Нейтральные</span>
+    <strong class="kpi-value">{{ view.totals.neutral }}</strong>
+    <span class="kpi-note">Фактор пока не объясняет отклонений</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Последнее обновление</span>
+    <strong class="kpi-value">День {{ view.totals.last_day }}</strong>
+    <span class="kpi-note">Веса обновляются при закрытии дня</span>
+  </article>
+</section>
+
+<section class="panel model-formula" aria-label="Как работает модель">
+  <div class="model-formula-main">
+    <span class="card-kicker">Формула</span>
+    <p class="model-formula-line">
+      спрос = база × цена<sup>w</sup> × сезонность<sup>w</sup> × промо<sup>w</sup> × наличие<sup>w</sup>
+    </p>
+    <p class="panel-sub">
+      Каждый фактор входит в прогноз со своим весом. Вес 1.000 — нейтральный:
+      фактор работает как обычно. Больше 1 — влияние сильнее, меньше 1 — слабее.
+    </p>
+  </div>
+  <ul class="model-rules">
+    <li><strong>EMA α = 0.15</strong> — за день вес сдвигается на 15% к цели, без резких скачков.</li>
+    <li><strong>Диапазон 0.2–2.0</strong> — модель не может «сломать» фактор одним удачным днём.</li>
+    <li><strong>Причина в журнале</strong> — у каждого изменения есть факт, прогноз и объяснение.</li>
+  </ul>
+</section>
+
+<section class="factor-grid" aria-label="Сводка по факторам">
+  {% for factor in view.factors %}
+  <article class="factor-card">
+    <div class="factor-card-top">
+      <span class="factor-title">{{ factor.title }}</span>
+      <strong class="factor-value">{{ factor.average|weight }}</strong>
+    </div>
+    <span class="factor-range">от {{ factor.minimum|weight }} до {{ factor.maximum|weight }}</span>
+    <p class="factor-hint">{{ factor.hint }}</p>
+    <div class="factor-counts">
+      <span class="weight-up">▲ {{ factor.above }} выше 1</span>
+      <span class="weight-down">▼ {{ factor.below }} ниже 1</span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<div class="dashboard-grid model-grid">
+  <div class="dashboard-main">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Текущие параметры</span>
+          <h2>Веса по товарам</h2>
+          <p class="panel-sub">Изменения копятся после каждого закрытия дня</p>
+        </div>
+        <span class="badge badge-neutral">{{ view.totals.changed }} из {{ view.totals.weights }} изменены</span>
+      </header>
+
+      <div class="table-wrap">
+        <table class="assortment model-table">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              {% for factor in view.factors %}
+              <th class="num">{{ factor.title }}</th>
+              {% endfor %}
+              <th>Обновлено</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in view.rows %}
+            <tr>
+              <td>
+                <span class="product">
+                  <strong>{{ row.name }}</strong>
+                  <small>{{ row.category }} · {{ row.sku }} · {{ row.stores_label }}</small>
+                </span>
+              </td>
+              {% for cell in row.cells %}
+              <td class="num">
+                <span class="weight-cell weight-{{ cell.direction }}">
+                  {% if cell.direction == 'up' %}▲{% elif cell.direction == 'down' %}▼{% else %}={% endif %}
+                  {{ cell.value|weight }}
+                </span>
+              </td>
+              {% endfor %}
+              <td>
+                <span class="muted">день {{ row.updated_day }}</span>
+              </td>
+              <td class="num">
+                {% if view.can_reset and row.changed_count > 0 %}
+                <form method="post" action="/model/reset">
+                  <input type="hidden" name="product_id" value="{{ row.product_id }}">
+                  <button class="btn-small btn-reset" type="submit">Сбросить</button>
+                </form>
+                {% else %}
+                <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <footer class="panel-foot model-legend">
+        <span><b class="weight-up">▲</b> вес больше 1 — фактор влияет сильнее</span>
+        <span><b class="weight-down">▼</b> вес меньше 1 — слабее</span>
+        <span><b>=</b> нейтральный 1.000</span>
+      </footer>
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <section class="panel model-reset">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Сброс</span>
+          <h2>Вернуть нейтральные веса</h2>
+          <p class="panel-sub">Сброс не меняет прошлые операции и кассу</p>
+        </div>
+      </header>
+      <div class="panel-body">
+        <p>
+          Сброс возвращает все веса к 1.000. Модель снова начнёт учиться с
+          чистого листа, а объяснения в журнале сохранятся.
+        </p>
+        {% if view.can_reset %}
+        <form method="post" action="/model/reset">
+          <button class="btn btn-wide" type="submit">Сбросить все веса</button>
+        </form>
+        <p class="model-reset-note">
+          Сейчас изменено {{ view.totals.changed }} из {{ view.totals.weights }} весов.
+        </p>
+        {% elif view.shell.phase == 'morning' %}
+        <p class="muted">Все веса уже нейтральные — сбрасывать нечего.</p>
+        {% else %}
+        <p class="muted">Сброс доступен утром, до расчёта нового дня.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Подсказка</span>
+          <h2>Зачем менять веса</h2>
+        </div>
+      </header>
+      <div class="panel-body model-tips">
+        <p>
+          Если модель переоценила фактор, сброс убирает накопленное отклонение
+          и не трогает уже проведённые продажи.
+        </p>
+        <p>
+          Точечный сброс полезен новому товару: его полки и прогноз начнутся
+          с нейтральных весов, пока не появятся свои продажи.
+        </p>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<section class="panel model-history">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">История</span>
+      <h2>Как менялись веса</h2>
+      <p class="panel-sub">Каждое изменение объясняет факт, прогноз и причину сдвига</p>
+    </div>
+    <span class="badge badge-neutral">{{ view.history_total }} записей</span>
+  </header>
+
+  {% if view.history %}
+  <div class="table-wrap">
+    <table class="assortment history-table">
+      <thead>
+        <tr>
+          <th>День</th>
+          <th>Товар</th>
+          <th>Фактор</th>
+          <th class="num">Было → стало</th>
+          <th class="num">Сдвиг</th>
+          <th>Причина</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in view.history %}
+        <tr{% if event.is_reset %} class="row-low"{% endif %}>
+          <td><strong>{{ event.day }}</strong></td>
+          <td>{{ event.product_name }}</td>
+          <td>{{ event.factor_label }}</td>
+          <td class="num">{{ event.old_value|weight }} → {{ event.new_value|weight }}</td>
+          <td class="num">
+            <span class="weight-{{ event.direction }}">{{ event.delta_label }}</span>
+          </td>
+          <td><small class="history-reason">{{ event.detail }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if view.history_truncated %}
+  <footer class="panel-foot">
+    <span class="muted">
+      Показаны последние {{ view.history|length }} из {{ view.history_total }} изменений.
+      Полная история с поиском появится в журнале операций.
+    </span>
+  </footer>
+  {% endif %}
+  {% else %}
+  <div class="panel-body empty-state">
+    <strong>Изменений пока нет.</strong>
+    <p>Веса начнут меняться после первого закрытого дня: модель сравнит прогноз с продажами.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -11,13 +11,19 @@ from fastapi.templating import Jinja2Templates
 
 from app import __version__
 from app.db import resolve_db_path
-from app.formatting import format_money, format_signed_money
+from app.formatting import format_money, format_signed_money, format_weight
 from app.seed_demo import ensure_demo_seed
 from app.services import management
 from app.services.dashboard import load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
 from app.services.management import ActionResult, ManagementError, load_management
+from app.services.model import (
+    ModelError,
+    ModelResetAction,
+    load_model,
+    reset_weights,
+)
 from app.services.owner import OwnerAction, OwnerError, withdraw
 from app.services.report import ReportError, load_report
 
@@ -50,6 +56,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     templates.env.filters["money"] = format_money
     templates.env.filters["signed_money"] = format_signed_money
+    templates.env.filters["weight"] = format_weight
 
     @application.get("/health", tags=["system"])
     def health() -> dict[str, str]:
@@ -236,6 +243,46 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         except ManagementError as exc:
             return render_management(request, error=str(exc), status_code=400)
         return render_management(request, action=action)
+
+    def render_model(
+        request: Request,
+        *,
+        action: ModelResetAction | None = None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = load_model(request.app.state.db_path)
+        return templates.TemplateResponse(
+            request=request,
+            name="model.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "model",
+                "shell": view.shell,
+                "view": view,
+                "action": action,
+                "error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/model", response_class=HTMLResponse, tags=["pages"])
+    def model_page(request: Request) -> HTMLResponse:
+        """Render the demand weights, their history, and the reset controls."""
+        return render_model(request)
+
+    @application.post("/model/reset", response_class=HTMLResponse, tags=["actions"])
+    def model_reset(
+        request: Request,
+        product_id: int | None = Form(None),
+    ) -> HTMLResponse:
+        """Return one product or the whole model to neutral weights."""
+        try:
+            action = reset_weights(request.app.state.db_path, product_id=product_id)
+        except ModelError as exc:
+            return render_model(request, error=str(exc), status_code=400)
+        return render_model(request, action=action)
 
     return application
 
