@@ -37,4 +37,4 @@
 | T26 | feat/T26-acceptance-toasts | 9d9786e | ses_d8fa98370ffeCL3HTu0twyA3Lr | approved | APPROVE | 2026-12-13 |
 | T27 | feat/T27-progression-criteria | c6c0821 | ses_d8f9d7c7dffevv5i8tgQZUoOgs | approved | APPROVE | 2026-12-13 |
 | T28 | feat/T28-automation-scopes | b4ba721 | ses_d8f8cc8f8ffemDKAn1q2A8A56H | approved | APPROVE | 2026-12-13 |
-| T29 | feat/T29-event-tradeoffs | c09d657 | ses_d8f80e9edffeQWLXjiDXDMOPNg | pending | — | 2026-12-13 |
+| T29 | feat/T29-event-tradeoffs | c09d657 | ses_d8f80e9edffeQWLXjiDXDMOPNg | approved | APPROVE | 2026-12-13 |
