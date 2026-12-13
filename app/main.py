@@ -14,6 +14,12 @@ from app.db import resolve_db_path
 from app.formatting import format_money, format_signed_money, format_weight
 from app.seed_demo import ensure_demo_seed
 from app.services import management
+from app.services.automation_settings import (
+    AutomationSettingsAction,
+    AutomationSettingsError,
+    load_automation_settings,
+    save_automation_settings,
+)
 from app.services.dashboard import load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
@@ -46,6 +52,13 @@ def _optional_int(raw: str | None) -> int | None:
     if not -SQLITE_INT_MAX - 1 <= value <= SQLITE_INT_MAX:
         return None
     return value
+
+
+def _form_flag(raw: str | None) -> bool:
+    """Treat a present, non-false checkbox value as enabled."""
+    if raw is None:
+        return False
+    return raw.strip().lower() not in {"", "0", "false", "off", "no"}
 
 
 def create_app(db_path: str | Path | None = None) -> FastAPI:
@@ -261,6 +274,57 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         except ManagementError as exc:
             return render_management(request, error=str(exc), status_code=400)
         return render_management(request, action=action)
+
+    def render_automation(
+        request: Request,
+        *,
+        action: AutomationSettingsAction | None = None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = load_automation_settings(request.app.state.db_path)
+        return templates.TemplateResponse(
+            request=request,
+            name="automation.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "automation",
+                "shell": view.shell,
+                "view": view,
+                "action": action,
+                "error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/automation", response_class=HTMLResponse, tags=["pages"])
+    def automation_page(request: Request) -> HTMLResponse:
+        """Render the auto-order and auto-promo settings."""
+        return render_automation(request)
+
+    @application.post("/automation", response_class=HTMLResponse, tags=["actions"])
+    def automation_save(
+        request: Request,
+        order_enabled: str | None = Form(None),
+        order_target_days: str = Form(""),
+        promo_enabled: str | None = Form(None),
+        promo_discount: str = Form(""),
+        promo_trigger_days: str = Form(""),
+    ) -> HTMLResponse:
+        """Save morning automation rules and show the updated screen."""
+        try:
+            action = save_automation_settings(
+                request.app.state.db_path,
+                order_enabled=_form_flag(order_enabled),
+                order_target_days=order_target_days,
+                promo_enabled=_form_flag(promo_enabled),
+                promo_discount=promo_discount,
+                promo_trigger_days=promo_trigger_days,
+            )
+        except AutomationSettingsError as exc:
+            return render_automation(request, error=str(exc), status_code=400)
+        return render_automation(request, action=action)
 
     def render_model(
         request: Request,

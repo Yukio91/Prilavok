@@ -21,6 +21,7 @@ EVENT_KIND_LABELS = {
     "day": "Итог дня",
     "weight": "Модель",
     "progress": "Развитие",
+    "automation": "Автоматизация",
     "system": "Система",
 }
 EVENT_KIND_ORDER = tuple(EVENT_KIND_LABELS)

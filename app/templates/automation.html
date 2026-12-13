@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+
+{% block title %}Автоматизация · {{ project_name }}{% endblock %}
+
+{% block content %}
+{% set enabled_count = (1 if view.settings.order_enabled else 0) + (1 if view.settings.promo_enabled else 0) %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Автоматизация</h1>
+    <p class="lead">
+      Настройте два утренних правила: докупать товар до целевого запаса и
+      снижать цену на залежавшиеся полки. Сохранённые правила сработают при
+      открытии следующего дня, а каждое действие попадёт в журнал.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.shell.season_label }}</span>
+      <span class="badge badge-neutral">Аренда {{ view.rent|money }} ₽/день</span>
+      <span class="badge badge-neutral">Активных правил: {{ enabled_count }} из 2</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Следующее утро</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">День {{ view.next_day }}</strong>
+    <span class="head-note">
+      {% if enabled_count %}
+      Активных правил: {{ enabled_count }} из 2
+      {% else %}
+      Оба правила выключены — полки ждут ручных решений
+      {% endif %}
+    </span>
+    <div class="head-card-foot">
+      <span>Доступно после аренды</span>
+      <span>{{ view.budget|money }} ₽</span>
+    </div>
+  </aside>
+</section>
+
+{% if not view.can_edit %}
+<section class="action-banner is-neutral" role="status">
+  <span class="action-kicker">Настройки зафиксированы</span>
+  <strong>День закрыт — правила уже отработали этим утром.</strong>
+  <p>
+    Новые значения можно сохранить с новым утром: вернитесь на дашборд и
+    откройте следующий день. Текущая касса и полки не меняются.
+  </p>
+</section>
+{% endif %}
+
+{% if action %}
+<section class="action-banner {% if action.changed %}is-success{% else %}is-neutral{% endif %}" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Готово · день {{ view.shell.day }}</span>
+    <strong>{{ action.title }}</strong>
+    <p>{{ action.detail }}</p>
+  </div>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Настройки не сохранены</span>
+  <strong>{{ error }}</strong>
+  <p>Числа на экране не изменились. Исправьте значение и попробуйте снова.</p>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Состояние автоматизации">
+  <article class="kpi-card {% if view.settings.order_enabled %}is-good{% endif %}">
+    <span class="kpi-label">Автозаказ</span>
+    <strong class="kpi-value">{% if view.settings.order_enabled %}Включён{% else %}Выключен{% endif %}</strong>
+    <span class="kpi-note">Цель запаса {{ '%g'|format(view.settings.target_days)|replace('.', ',') }} дн.</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Цель запаса</span>
+    <strong class="kpi-value">{{ '%g'|format(view.settings.target_days)|replace('.', ',') }} дн.</strong>
+    <span class="kpi-note">Прогноз спроса × дни, затем докупается разница</span>
+  </article>
+
+  <article class="kpi-card {% if view.settings.promo_enabled %}is-good{% endif %}">
+    <span class="kpi-label">Автопромо</span>
+    <strong class="kpi-value">{% if view.settings.promo_enabled %}Включено{% else %}Выключено{% endif %}</strong>
+    <span class="kpi-note">
+      Скидка {{ view.settings.promo_discount }}% при запасе больше
+      {{ '%g'|format(view.settings.trigger_days)|replace('.', ',') }} дн.
+    </span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Свободно после аренды</span>
+    <strong class="kpi-value">{{ view.budget|money }} ₽</strong>
+    <span class="kpi-note">Бюджет автозаказа на следующее утро</span>
+  </article>
+</section>
+
+<form class="automation-form" method="post" action="/automation">
+  <div class="automation-rules">
+    <section class="panel automation-card">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Правило 1</span>
+          <h2>Автозаказ</h2>
+          <p class="panel-sub">Докупает товар до целевого запаса в пределах свободной кассы</p>
+        </div>
+        <span class="badge {% if view.settings.order_enabled %}badge-green{% else %}badge-neutral{% endif %}">
+          {% if view.settings.order_enabled %}включён{% else %}выключен{% endif %}
+        </span>
+      </header>
+
+      <div class="panel-body automation-card-body">
+        <label class="automation-toggle">
+          <input
+            type="checkbox"
+            name="order_enabled"
+            value="on"
+            {% if view.settings.order_enabled %}checked{% endif %}
+            {% if not view.can_edit %}disabled{% endif %}
+          >
+          <span class="automation-switch" aria-hidden="true"></span>
+          <span class="automation-toggle-text">
+            <strong>Автозаказ включён</strong>
+            <small>Проверять полки каждое утро и докупать дефицит</small>
+          </span>
+        </label>
+
+        <label class="automation-field">
+          <span>Цель запаса, дней</span>
+          <input
+            class="field"
+            type="number"
+            name="order_target_days"
+            min="0.5"
+            max="30"
+            step="0.5"
+            value="{{ '%g'|format(view.settings.target_days) }}"
+            {% if not view.can_edit %}disabled{% endif %}
+          >
+        </label>
+
+        <p class="automation-note">
+          Система прогнозирует спрос так, будто полка не пустая, умножает его
+          на цель и покупает разницу. Закупка не может увести кассу ниже
+          аренды; если бюджета не хватило, в журнале появится объяснение.
+        </p>
+      </div>
+    </section>
+
+    <section class="panel automation-card">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Правило 2</span>
+          <h2>Автопромо</h2>
+          <p class="panel-sub">Снижает цену, если запас не успевает продаться</p>
+        </div>
+        <span class="badge {% if view.settings.promo_enabled %}badge-green{% else %}badge-neutral{% endif %}">
+          {% if view.settings.promo_enabled %}включено{% else %}выключено{% endif %}
+        </span>
+      </header>
+
+      <div class="panel-body automation-card-body">
+        <label class="automation-toggle">
+          <input
+            type="checkbox"
+            name="promo_enabled"
+            value="on"
+            {% if view.settings.promo_enabled %}checked{% endif %}
+            {% if not view.can_edit %}disabled{% endif %}
+          >
+          <span class="automation-switch" aria-hidden="true"></span>
+          <span class="automation-toggle-text">
+            <strong>Автопромо включено</strong>
+            <small>Давать скидку на товар, который залежался</small>
+          </span>
+        </label>
+
+        <div class="automation-field-row">
+          <label class="automation-field">
+            <span>Скидка</span>
+            <select class="field" name="promo_discount" {% if not view.can_edit %}disabled{% endif %}>
+              {% for discount in (5, 10, 15) %}
+              <option value="{{ discount }}"{% if view.settings.promo_discount == discount %} selected{% endif %}>{{ discount }}%</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="automation-field">
+            <span>Порог запаса, дней</span>
+            <input
+              class="field"
+              type="number"
+              name="promo_trigger_days"
+              min="0.5"
+              max="30"
+              step="0.5"
+              value="{{ '%g'|format(view.settings.trigger_days) }}"
+              {% if not view.can_edit %}disabled{% endif %}
+            >
+          </label>
+        </div>
+
+        <p class="automation-note">
+          Если запаса хватает больше чем на указанный порог, а промо ещё нет,
+          система поставит скидку на один день. Ручное промо важнее
+          автоматического; скидка ниже себестоимости не ставится.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  {% if view.can_edit %}
+  <div class="automation-save">
+    <button class="btn" type="submit">Сохранить настройки</button>
+    <span>
+      Правила применятся при открытии дня {{ view.next_day }}. Касса и полки
+      сейчас не меняются.
+    </span>
+  </div>
+  {% endif %}
+</form>
+
+<section class="panel automation-history">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Журнал правил</span>
+      <h2>Последние срабатывания</h2>
+      <p class="panel-sub">Автозаказы, автопромо и изменения настроек</p>
+    </div>
+    <span class="badge badge-neutral">{{ view.runs_total }}</span>
+  </header>
+
+  {% if view.runs %}
+  <div class="table-wrap">
+    <table class="assortment automation-runs">
+      <colgroup>
+        <col style="width: 52px">
+        <col style="width: 100px">
+        <col>
+        <col style="width: 92px">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>День</th>
+          <th>Тип</th>
+          <th>Что произошло</th>
+          <th class="num">Сумма</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in view.runs %}
+        <tr>
+          <td><strong>{{ run.day }}</strong></td>
+          <td><span class="event-kind kind-{{ run.kind }}">{{ run.kind_label }}</span></td>
+          <td>
+            <span class="automation-run">
+              <strong>{{ run.title }}</strong>
+              <small>{{ run.detail }}</small>
+            </span>
+          </td>
+          <td class="num">
+            {% if run.amount is none %}
+            <span class="muted">—</span>
+            {% else %}
+            <span class="{% if run.amount < 0 %}negative{% else %}positive{% endif %}">
+              {{ run.amount|signed_money }} ₽
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <footer class="panel-foot">
+    Показаны последние {{ view.runs|length }} из {{ view.runs_total }} записей.
+    Полная история с поиском — в <a class="panel-link" href="/journal">журнале операций</a>.
+  </footer>
+  {% else %}
+  <div class="panel-body empty-state">
+    <strong>Автоматизация пока не срабатывала.</strong>
+    <p>
+      Включите правило и сохраните настройки: первая закупка или скидка
+      появится после открытия следующего дня.
+    </p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
