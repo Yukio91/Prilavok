@@ -21,6 +21,20 @@ def investments_for_day(conn: sqlite3.Connection, day: int) -> int:
     return 0 if row is None else int(row["total"])
 
 
+def event_fees_for_day(conn: sqlite3.Connection, day: int) -> int:
+    """Return morning-event fees paid during one game day."""
+    row = fetch_one(
+        conn,
+        """
+        SELECT COALESCE(SUM(amount), 0) AS total
+        FROM event_fees
+        WHERE day = ?
+        """,
+        (day,),
+    )
+    return 0 if row is None else int(row["total"])
+
+
 def trading_totals(conn: sqlite3.Connection) -> tuple[int, int, int]:
     """Return cumulative revenue, sold units, and net profit of closed days."""
     row = fetch_one(

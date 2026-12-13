@@ -95,6 +95,7 @@ class JournalDay:
     difference: int
     matches: bool
     issues: tuple[str, ...]
+    event_fees: int = 0
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,7 @@ class JournalTotals:
     mismatch_days: int
     difference: int
     matches: bool
+    event_fees: int = 0
 
 
 @dataclass(frozen=True)
@@ -366,6 +368,7 @@ def _load_days(
                COALESCE(s.cogs, 0) AS ledger_cogs,
                COALESCE(s.gross, 0) AS ledger_gross,
                COALESCE(i.investments, 0) AS investments,
+               COALESCE(ef.event_fees, 0) AS event_fees,
                COALESCE(w.withdrawn, 0) AS withdrawn
         FROM days d
         LEFT JOIN (
@@ -382,6 +385,10 @@ def _load_days(
             FROM store_investments GROUP BY day
         ) i ON i.day = d.day
         LEFT JOIN (
+            SELECT day, SUM(amount) AS event_fees
+            FROM event_fees GROUP BY day
+        ) ef ON ef.day = d.day
+        LEFT JOIN (
             SELECT day, SUM(amount) AS withdrawn
             FROM owner_withdrawals GROUP BY day
         ) w ON w.day = d.day
@@ -396,13 +403,21 @@ def _load_days(
         start_cash = int(row["start_cash"])
         purchases = int(row["ledger_purchases"])
         investments = int(row["investments"])
+        event_fees = int(row["event_fees"])
         withdrawn = int(row["withdrawn"])
         revenue = int(row["ledger_revenue"])
         rent = int(row["rent"])
         end_cash = int(row["end_cash"])
         net_profit = int(row["net_profit"])
         difference = (
-            start_cash - purchases - investments - withdrawn + revenue - rent - end_cash
+            start_cash
+            - purchases
+            - investments
+            - event_fees
+            - withdrawn
+            + revenue
+            - rent
+            - end_cash
         )
 
         issues: list[str] = []
@@ -453,6 +468,7 @@ def _load_days(
                 difference=difference,
                 matches=not issues,
                 issues=tuple(issues),
+                event_fees=event_fees,
             )
         )
     return tuple(days)
@@ -477,12 +493,20 @@ def _sum_days(days: tuple[JournalDay, ...]) -> JournalTotals:
     start_cash = days[0].start_cash
     purchases = sum(day.purchases for day in days)
     investments = sum(day.investments for day in days)
+    event_fees = sum(day.event_fees for day in days)
     withdrawn = sum(day.withdrawn for day in days)
     revenue = sum(day.revenue for day in days)
     rent = sum(day.rent for day in days)
     end_cash = days[-1].end_cash
     difference = (
-        start_cash - purchases - investments - withdrawn + revenue - rent - end_cash
+        start_cash
+        - purchases
+        - investments
+        - event_fees
+        - withdrawn
+        + revenue
+        - rent
+        - end_cash
     )
     return JournalTotals(
         days=len(days),
@@ -497,6 +521,7 @@ def _sum_days(days: tuple[JournalDay, ...]) -> JournalTotals:
         mismatch_days=sum(1 for day in days if not day.matches),
         difference=difference,
         matches=difference == 0 and all(day.matches for day in days),
+        event_fees=event_fees,
     )
 
 

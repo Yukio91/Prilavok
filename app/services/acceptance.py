@@ -221,6 +221,8 @@ def _reconciles(conn: sqlite3.Connection) -> bool:
                    AS ledger_investments,
                COALESCE((SELECT SUM(amount) FROM owner_withdrawals WHERE day = d.day), 0)
                    AS ledger_withdrawn,
+               COALESCE((SELECT SUM(amount) FROM event_fees WHERE day = d.day), 0)
+                   AS ledger_event_fees,
                COALESCE((SELECT SUM(revenue) FROM sales WHERE day = d.day), 0)
                    AS ledger_revenue
         FROM days AS d
@@ -237,6 +239,7 @@ def _reconciles(conn: sqlite3.Connection) -> bool:
             int(row["start_cash"])
             - int(row["ledger_purchases"])
             - int(row["ledger_investments"])
+            - int(row["ledger_event_fees"])
             - int(row["ledger_withdrawn"])
             + int(row["ledger_revenue"])
             - int(row["rent"])

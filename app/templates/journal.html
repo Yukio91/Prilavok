@@ -301,6 +301,7 @@
           <th class="num">Старт</th>
           <th class="num">Закупки</th>
           <th class="num">Инвестиции</th>
+          <th class="num">События</th>
           <th class="num">Забрано</th>
           <th class="num">Выручка</th>
           <th class="num">Аренда</th>
@@ -316,6 +317,7 @@
           <td class="num">{{ day.start_cash|money }} ₽</td>
           <td class="num">−{{ day.purchases|money }} ₽</td>
           <td class="num">{% if day.investments %}−{{ day.investments|money }} ₽{% else %}0 ₽{% endif %}</td>
+          <td class="num">{% if day.event_fees %}−{{ day.event_fees|money }} ₽{% else %}0 ₽{% endif %}</td>
           <td class="num">{% if day.withdrawn %}−{{ day.withdrawn|money }} ₽{% else %}0 ₽{% endif %}</td>
           <td class="num">+{{ day.revenue|money }} ₽</td>
           <td class="num">−{{ day.rent|money }} ₽</td>
@@ -333,7 +335,7 @@
         </tr>
         {% if not day.matches %}
         <tr class="reconcile-issue-row">
-          <td colspan="10">{{ day.issues|join(' · ') }}</td>
+          <td colspan="11">{{ day.issues|join(' · ') }}</td>
         </tr>
         {% endif %}
         {% endfor %}
@@ -344,6 +346,7 @@
           <td class="num">{{ view.totals.start_cash|money }} ₽</td>
           <td class="num">−{{ view.totals.purchases|money }} ₽</td>
           <td class="num">{% if view.totals.investments %}−{{ view.totals.investments|money }} ₽{% else %}0 ₽{% endif %}</td>
+          <td class="num">{% if view.totals.event_fees %}−{{ view.totals.event_fees|money }} ₽{% else %}0 ₽{% endif %}</td>
           <td class="num">{% if view.totals.withdrawn %}−{{ view.totals.withdrawn|money }} ₽{% else %}0 ₽{% endif %}</td>
           <td class="num">+{{ view.totals.revenue|money }} ₽</td>
           <td class="num">−{{ view.totals.rent|money }} ₽</td>
