@@ -32,3 +32,4 @@
 | T18 | feat/T18-final-release | c512d9c | ses_d90410510ffekpowsrnxAFBGq9 | approved | APPROVE | 2026-12-13 |
 | T17 | feat/T17-csv-import | ef5d644 | ses_d901a06aeffeRDhxb5cLI2MWxQ | approved | APPROVE | 2026-12-13 |
 | T23 | feat/T23-tutorial | 9b09102 | ses_d8ffbac7effeoCy2wH4rXqi3XW | approved | APPROVE | 2026-12-13 |
+| T24 | feat/T24-fresh-start | 12a0f4d | ses_d8fd88e53ffe29GKpHkGE3KTXX | pending | — | 2026-12-13 |
