@@ -64,7 +64,7 @@ h2 {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 32px 0;
+  padding: 12px 32px 0;
 }
 
 .topbar-inner {
@@ -84,12 +84,12 @@ h2 {
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 15px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   color: #fffdf8;
   font-family: var(--font-display);
-  font-size: 25px;
+  font-size: 21px;
   background: linear-gradient(155deg, var(--green), var(--green-dark));
   box-shadow: 0 9px 20px rgba(18, 63, 47, 0.25);
 }
@@ -102,7 +102,7 @@ h2 {
 
 .brand-text strong {
   font-family: var(--font-display);
-  font-size: 25px;
+  font-size: 20px;
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -155,7 +155,7 @@ h2 {
 }
 
 .topnav {
-  margin-top: 20px;
+  margin-top: 10px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -164,7 +164,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 48px;
+  min-height: 38px;
 }
 
 .nav-link {
@@ -232,7 +232,7 @@ a.nav-link:hover {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 0 32px 56px;
+  padding: 0 32px 36px;
 }
 
 .badge {
@@ -266,13 +266,13 @@ a.nav-link:hover {
 .page-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
-  align-items: end;
-  gap: 32px;
-  margin: 30px 0 22px;
+  align-items: start;
+  gap: 20px;
+  margin: 14px 0 12px;
 }
 
 .eyebrow {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   color: var(--amber);
   font-size: 11px;
   font-weight: 800;
@@ -281,17 +281,17 @@ a.nav-link:hover {
 }
 
 .page-head h1 {
-  margin-bottom: 10px;
-  font-size: clamp(36px, 4vw, 50px);
-  line-height: 1.04;
+  margin-bottom: 6px;
+  font-size: clamp(26px, 2.6vw, 34px);
+  line-height: 1.08;
 }
 
 .lead {
-  max-width: 740px;
-  margin-bottom: 16px;
+  max-width: 640px;
+  margin-bottom: 8px;
   color: #46524b;
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .head-badges {
@@ -303,7 +303,7 @@ a.nav-link:hover {
 .head-card {
   position: relative;
   overflow: hidden;
-  padding: 22px 24px 18px;
+  padding: 14px 18px 12px;
   border-radius: var(--radius);
   color: #fffdf8;
   background:
@@ -344,9 +344,9 @@ a.nav-link:hover {
 
 .head-cash {
   display: block;
-  margin: 9px 0 4px;
+  margin: 5px 0 2px;
   font-family: var(--font-display);
-  font-size: 38px;
+  font-size: 30px;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
@@ -361,8 +361,8 @@ a.nav-link:hover {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 16px;
-  padding-top: 12px;
+  margin-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 253, 248, 0.18);
   color: rgba(255, 253, 248, 0.6);
   font-size: 10px;
@@ -373,16 +373,15 @@ a.nav-link:hover {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .kpi-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 128px;
-  padding: 17px 18px;
+  gap: 2px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--panel);
@@ -408,9 +407,9 @@ a.nav-link:hover {
 }
 
 .kpi-value {
-  margin-top: auto;
+  margin-top: 2px;
   font-family: var(--font-display);
-  font-size: 27px;
+  font-size: 21px;
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -428,25 +427,25 @@ a.nav-link:hover {
 
 .world-scene {
   display: grid;
-  grid-template-columns: minmax(240px, 0.72fr) minmax(0, 1.55fr);
-  gap: 22px;
+  grid-template-columns: minmax(220px, 0.6fr) minmax(0, 1.4fr);
+  gap: 16px;
   align-items: center;
-  margin-bottom: 18px;
-  padding: 20px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
   background: linear-gradient(180deg, rgba(255, 253, 248, 0.98), rgba(250, 246, 237, 0.96));
 }
 
 .world-scene-copy h2 {
-  margin: 4px 0 7px;
-  font-size: 24px;
+  margin: 3px 0 5px;
+  font-size: 19px;
   line-height: 1.15;
 }
 
 .world-scene-copy p {
-  margin-bottom: 13px;
+  margin-bottom: 7px;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .world-store-badges .badge {
@@ -457,9 +456,9 @@ a.nav-link:hover {
 
 .world-art {
   display: block;
-  width: 100%;
+  width: min(560px, 100%);
   height: auto;
-  min-height: 150px;
+  margin: 0 auto;
 }
 
 .world-sky { fill: #e7efe2; }
@@ -534,13 +533,13 @@ a.nav-link:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 332px;
   align-items: start;
-  gap: 18px;
+  gap: 12px;
 }
 
 .dashboard-main,
 .dashboard-side {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -557,12 +556,12 @@ a.nav-link:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 19px 20px 13px;
+  padding: 12px 16px 8px;
 }
 
 .panel-head h2 {
   margin: 3px 0 0;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.15;
 }
 
@@ -593,11 +592,11 @@ a.nav-link:hover {
 }
 
 .panel-body {
-  padding: 0 20px 20px;
+  padding: 0 16px 14px;
 }
 
 .panel-foot {
-  padding: 11px 20px 12px;
+  padding: 8px 16px 9px;
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
   font-size: 11px;
@@ -618,7 +617,7 @@ a.nav-link:hover {
 }
 
 .assortment th {
-  padding: 9px 12px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: 9px;
@@ -631,7 +630,7 @@ a.nav-link:hover {
 }
 
 .assortment td {
-  padding: 11px 12px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--line-soft);
   vertical-align: middle;
 }
@@ -763,7 +762,7 @@ a.nav-link:hover {
   grid-template-columns: 58px minmax(0, 1fr) auto;
   align-items: start;
   gap: 13px;
-  padding: 13px 20px;
+  padding: 9px 16px;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -1177,8 +1176,8 @@ a.nav-link:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 18px;
-  padding: 16px 20px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--panel);
@@ -1403,20 +1402,26 @@ a.nav-link:hover {
 
 .head-action {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 15px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .head-action form {
+  flex: 1;
   margin: 0;
 }
 
+.head-action form .btn,
+.head-action > .btn {
+  width: 100%;
+}
+
 .head-action-note {
+  flex: 1;
   color: rgba(255, 253, 248, 0.58);
   font-size: 10px;
   line-height: 1.4;
-  text-align: center;
 }
 
 .btn {
@@ -1450,7 +1455,7 @@ a.nav-link:hover {
 }
 
 .live-panel {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
   border-color: #bfd5c8;
 }
 
@@ -1490,7 +1495,7 @@ a.nav-link:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 9px 12px;
   border: 1px solid #bfd5c8;
   border-radius: 14px;
   background: linear-gradient(180deg, #fbfdf9, #eff7ed);
@@ -1570,8 +1575,11 @@ a.nav-link:hover {
   top: 104px;
   right: 18px;
   z-index: 70;
-  width: min(380px, calc(100vw - 36px));
+  width: auto;
 }
+
+.acceptance-body {
+  width: min(380px, calc(100vw - 36px));
 
 .acceptance-drawer summary {
   display: flex;
@@ -1717,7 +1725,7 @@ li.is-done .acceptance-mark {
 }
 
 .tutorial-panel {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
   border-color: #bfd5c8;
   background: linear-gradient(180deg, #fffdf8, #f2f7ee);
 }
@@ -1750,8 +1758,8 @@ li.is-done .acceptance-mark {
 }
 
 .tutorial-body h2 {
-  margin-bottom: 9px;
-  font-size: 24px;
+  margin-bottom: 6px;
+  font-size: 19px;
 }
 
 .tutorial-body ul {
@@ -1759,12 +1767,12 @@ li.is-done .acceptance-mark {
   margin: 0;
   padding-left: 18px;
   color: #46524b;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .tutorial-body li + li {
-  margin-top: 6px;
+  margin-top: 3px;
 }
 
 .tutorial-actions {
@@ -1772,7 +1780,7 @@ li.is-done .acceptance-mark {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 .tutorial-actions form {
@@ -1801,7 +1809,7 @@ li.is-done .acceptance-mark {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: 12px 14px;
+  padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 13px;
   color: var(--ink);
