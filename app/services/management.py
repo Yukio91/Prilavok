@@ -10,7 +10,11 @@ from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS, apply_discount, forecast_units
 from app.formatting import format_money
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
-from app.services.ledger import investments_for_day, live_demand_snapshot
+from app.services.ledger import (
+    event_fees_for_day,
+    investments_for_day,
+    live_demand_snapshot,
+)
 from app.services.owner import withdrawn_for_day
 
 PROMO_DISCOUNTS = (0, 5, 10, 15)
@@ -309,7 +313,10 @@ def purchase(
         purchases_cost = _purchases_cost(conn, day)
         withdrawn = withdrawn_for_day(conn, day)
         investments = investments_for_day(conn, day)
-        _check_cash(day, day_row, cash, purchases_cost, withdrawn, investments)
+        event_fees = event_fees_for_day(conn, day)
+        _check_cash(
+            day, day_row, cash, purchases_cost, withdrawn, investments, event_fees
+        )
 
         unit_cost = _positive_cost(listing.cost)
         total = unit_cost * quantity
@@ -756,14 +763,22 @@ def _check_cash(
     purchases_cost: int,
     withdrawn: int,
     investments: int = 0,
+    event_fees: int = 0,
 ) -> None:
-    expected = int(day_row["start_cash"]) - purchases_cost - investments - withdrawn
+    expected = (
+        int(day_row["start_cash"])
+        - purchases_cost
+        - investments
+        - event_fees
+        - withdrawn
+    )
     if cash != expected:
         raise ManagementStateError(
             f"Сверка кассы не сошлась перед днём {day}: в кассе {cash} ₽, "
             f"по журналу {expected} ₽ "
             f"(старт {int(day_row['start_cash'])} ₽ − закупки "
             f"{purchases_cost} ₽ − инвестиции {investments} ₽ "
+            f"− события {event_fees} ₽ "
             f"− владельцу {withdrawn} ₽)."
         )
 

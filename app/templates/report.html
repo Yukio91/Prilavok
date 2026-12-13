@@ -166,6 +166,12 @@
                 </dd>
               </div>
               <div class="is-minus">
+                <dt>Плата за событие дня</dt>
+                <dd>
+                  {% if view.report.event_fees > 0 %}−{{ view.report.event_fees|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-minus">
                 <dt>Забрано владельцем</dt>
                 <dd>
                   {% if view.report.withdrawn > 0 %}−{{ view.report.withdrawn|money }} ₽{% else %}0 ₽{% endif %}
@@ -354,6 +360,10 @@
           <div>
             <dt>Инвестиции дня</dt>
             <dd>{{ view.report.investments|money }} ₽</dd>
+          </div>
+          <div>
+            <dt>Плата за события дня</dt>
+            <dd>{{ view.report.event_fees|money }} ₽</dd>
           </div>
           <div>
             <dt>Забрано за день</dt>

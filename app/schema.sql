@@ -125,6 +125,15 @@ CREATE TABLE IF NOT EXISTS daily_events (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS event_fees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day INTEGER NOT NULL REFERENCES days(day),
+    code TEXT NOT NULL,
+    choice TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS live_demand (
     day INTEGER NOT NULL REFERENCES days(day),
     store_id INTEGER NOT NULL REFERENCES stores(id),
@@ -202,6 +211,7 @@ CREATE INDEX IF NOT EXISTS idx_purchases_day ON purchases(day);
 CREATE INDEX IF NOT EXISTS idx_purchases_store ON purchases(store_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_product ON purchases(product_id);
 CREATE INDEX IF NOT EXISTS idx_store_investments_day ON store_investments(day);
+CREATE INDEX IF NOT EXISTS idx_event_fees_day ON event_fees(day);
 CREATE INDEX IF NOT EXISTS idx_live_sales_day ON live_sales(day);
 CREATE INDEX IF NOT EXISTS idx_owner_withdrawals_day ON owner_withdrawals(day);
 CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_id);

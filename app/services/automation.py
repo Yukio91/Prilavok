@@ -17,7 +17,7 @@ from app.domain.automation import (
     plan_promos,
 )
 from app.domain.demand import FACTORS
-from app.services.ledger import investments_for_day
+from app.services.ledger import event_fees_for_day, investments_for_day
 from app.services.owner import withdrawn_for_day
 
 
@@ -156,8 +156,13 @@ def run_automation_locked(conn: sqlite3.Connection) -> AutomationResult:
     purchases_cost = _purchases_cost(conn, day)
     withdrawn = withdrawn_for_day(conn, day)
     investments = investments_for_day(conn, day)
+    event_fees = event_fees_for_day(conn, day)
     expected_cash = (
-        int(day_row["start_cash"]) - purchases_cost - investments - withdrawn
+        int(day_row["start_cash"])
+        - purchases_cost
+        - investments
+        - event_fees
+        - withdrawn
     )
     if cash_before != expected_cash:
         raise AutomationStateError(
