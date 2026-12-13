@@ -15,12 +15,14 @@ from app.db import (
     resolve_db_path,
 )
 from app.domain.adaptation import adapt_weights, format_reason, format_title
+from app.domain.calendar import season_for_day
 from app.domain.demand import FACTORS
 from app.domain.simulation import ListingInput, simulate_line
 from app.domain.truth import true_strengths
 
 SEED_SQL_PATH = Path(__file__).resolve().parent / "seed.sql"
 DEMO_SEED_VERSION = "4"
+GAME_SEED_VERSION = "1"
 
 DAY_PLAN = [
     (1, 0.90, "Понедельник, тихий старт"),
@@ -29,47 +31,81 @@ DAY_PLAN = [
     (4, 1.05, "Четверг, вечерние покупки"),
 ]
 
-START_CASH = 17_000
+START_CASH = 20_000
+PROLOGUE_START_CASH = 17_000
 COFFEE_STARTER_QTY = 4
 
 
-def ensure_demo_seed(db_path: str | Path | None = None) -> bool:
-    """Seed the demo once and return True when this call created the state."""
+def ensure_game_seed(
+    db_path: str | Path | None = None,
+    *,
+    prologue: bool = False,
+) -> bool:
+    """Seed a fresh day-one party, or the legacy three-day demo prologue."""
     path = resolve_db_path(db_path)
     init_db(path)
 
     with connection(path) as conn:
-        if _is_demo_complete(conn):
+        if _is_seed_complete(conn, prologue=prologue):
             return False
 
         _clear_demo(conn)
         seed_sql = SEED_SQL_PATH.read_text(encoding="utf-8")
         execute_script(conn, seed_sql)
-        _build_prologue(conn)
-        _set_meta(conn, "demo_seed", "1")
-        _set_meta(conn, "demo_seed_version", DEMO_SEED_VERSION)
+        if prologue:
+            _build_prologue(conn)
+            _set_meta(conn, "demo_seed", "1")
+            _set_meta(conn, "demo_seed_version", DEMO_SEED_VERSION)
+        else:
+            _build_fresh_start(conn)
+            _set_meta(conn, "game_seed", "1")
+            _set_meta(conn, "game_seed_version", GAME_SEED_VERSION)
 
     return True
 
 
-def _is_demo_complete(conn: sqlite3.Connection) -> bool:
-    """Check the seed flag, version, and structural invariants.
+def ensure_demo_seed(db_path: str | Path | None = None) -> bool:
+    """Seed the legacy filled demo used by focused fixtures and screenshots."""
+    return ensure_game_seed(db_path, prologue=True)
 
-    A played game keeps the flag and the current version, so startup never
-    wipes user progress. Missing structural data marks the demo as broken and
-    triggers a rebuild.
-    """
-    flag = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed'")
-    version = fetch_one(conn, "SELECT value FROM meta WHERE key = 'demo_seed_version'")
-    if flag is None or flag["value"] != "1":
-        return False
-    if version is None or version["value"] != DEMO_SEED_VERSION:
-        return False
 
-    game = fetch_one(conn, "SELECT id FROM game WHERE id = 1")
-    if game is None:
-        return False
+def _is_seed_complete(conn: sqlite3.Connection, *, prologue: bool) -> bool:
+    """Check seed flags and structural invariants without wiping progress."""
+    if prologue:
+        return _has_seed_flag(
+            conn, "demo_seed", "demo_seed_version", DEMO_SEED_VERSION
+        ) and _structural_ok(conn, prologue=True)
+    if _has_seed_flag(conn, "game_seed", "game_seed_version", GAME_SEED_VERSION):
+        return _structural_ok(conn, prologue=False)
+    # A database created by the legacy demo remains playable on startup.
+    return _has_seed_flag(
+        conn, "demo_seed", "demo_seed_version", DEMO_SEED_VERSION
+    ) and _structural_ok(conn, prologue=True)
 
+
+def _has_seed_flag(
+    conn: sqlite3.Connection,
+    flag_key: str,
+    version_key: str,
+    version: str,
+) -> bool:
+    flag = fetch_one(conn, "SELECT value FROM meta WHERE key = ?", (flag_key,))
+    version_row = fetch_one(
+        conn,
+        "SELECT value FROM meta WHERE key = ?",
+        (version_key,),
+    )
+    return (
+        flag is not None
+        and flag["value"] == "1"
+        and version_row is not None
+        and version_row["value"] == version
+    )
+
+
+def _structural_ok(conn: sqlite3.Connection, *, prologue: bool) -> bool:
+    if fetch_one(conn, "SELECT id FROM game WHERE id = 1") is None:
+        return False
     stores = _count(conn, "SELECT COUNT(*) AS n FROM stores")
     products = _count(conn, "SELECT COUNT(*) AS n FROM products")
     listings = _count(conn, "SELECT COUNT(*) AS n FROM listings")
@@ -81,19 +117,24 @@ def _is_demo_complete(conn: sqlite3.Connection) -> bool:
     sales = _count(conn, "SELECT COUNT(*) AS n FROM sales")
     purchases = _count(conn, "SELECT COUNT(*) AS n FROM purchases")
     events = _count(conn, "SELECT COUNT(*) AS n FROM events")
-
-    return (
+    common = (
         stores >= 1
         and products >= 8
         and listings >= products
         and weights == products * len(FACTORS)
-        and days >= 4
+        and days >= 1
         and last_day == days
         and open_days <= 1
+        and events > 0
+    )
+    if not prologue:
+        return common
+    return (
+        common
+        and days >= 4
         and closed_days >= 3
         and sales > 0
         and purchases > 0
-        and events > 0
     )
 
 
@@ -133,7 +174,10 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
         "('stores', 'products', 'listings', 'purchases', 'sales', 'events', "
         "'owner_withdrawals', 'store_investments')"
     )
-    conn.execute("DELETE FROM meta WHERE key IN ('demo_seed', 'demo_seed_version')")
+    conn.execute(
+        "DELETE FROM meta WHERE key IN "
+        "('demo_seed', 'demo_seed_version', 'game_seed', 'game_seed_version')"
+    )
 
 
 def _listing_rows(conn: sqlite3.Connection, store_id: int) -> list[sqlite3.Row]:
@@ -226,6 +270,44 @@ def _insert_event(
     )
 
 
+def _build_fresh_start(conn: sqlite3.Connection) -> None:
+    """Open day 1 with starting capital and empty shelves."""
+    store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")
+    if store is None:
+        raise RuntimeError("seed.sql must create a store")
+    store_id = int(store["id"])
+    season = season_for_day(1)
+    conn.execute(
+        """
+        INSERT INTO days (day, season_factor, season_label, status, start_cash)
+        VALUES (?, ?, ?, 'open', ?)
+        """,
+        (1, season.factor, season.label, START_CASH),
+    )
+    _insert_event(
+        conn,
+        day=1,
+        store_id=store_id,
+        kind="progress",
+        title="Ларёк открыт",
+        detail=(
+            f"Стартовый капитал {START_CASH} ₽ на кассе, полки пока пустые. "
+            "Первый день начните с закупок в «Управлении»."
+        ),
+    )
+    _insert_event(
+        conn,
+        day=1,
+        store_id=store_id,
+        kind="system",
+        title="День 1 открыт",
+        detail=(
+            "Подготовительное утро: закупите товар, при желании настройте "
+            "цены и промо, затем закройте день."
+        ),
+    )
+
+
 def _build_prologue(conn: sqlite3.Connection) -> None:
     store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")
     if store is None:
@@ -258,7 +340,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
         detail="Восемь SKU на полке. Первый день начался.",
     )
 
-    cash = START_CASH
+    cash = PROLOGUE_START_CASH
     starter_cost = 0
     starter_parts: list[str] = []
 
@@ -284,7 +366,7 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
 
     conn.execute(
         "UPDATE days SET start_cash = ?, purchases_cost = ? WHERE day = 1",
-        (START_CASH, starter_cost),
+        (PROLOGUE_START_CASH, starter_cost),
     )
     _insert_event(
         conn,
@@ -594,8 +676,8 @@ def _build_prologue(conn: sqlite3.Connection) -> None:
 
 def cli() -> None:
     """Allow manual seeding for local development."""
-    seeded = ensure_demo_seed()
-    print("Demo seed created." if seeded else "Demo seed already present.")
+    seeded = ensure_game_seed()
+    print("New game created." if seeded else "Game seed already present.")
 
 
 if __name__ == "__main__":

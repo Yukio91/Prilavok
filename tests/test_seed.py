@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 import app.seed_demo as seed_demo
 from app.db import connection, fetch_all, fetch_one
 from app.main import create_app
-from app.seed_demo import DEMO_SEED_VERSION, ensure_demo_seed
+from app.seed_demo import DEMO_SEED_VERSION, ensure_demo_seed, ensure_game_seed
+from app.services.dashboard import load_dashboard
 
 DEMO_CASH = 19_943
 
@@ -397,5 +398,76 @@ def test_app_startup_seeds_demo(tmp_path: Path) -> None:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
         products = fetch_one(conn, "SELECT COUNT(*) AS n FROM products")
 
-    assert game is not None and game["day"] == 4 and game["cash"] == DEMO_CASH
+    assert game is not None and game["day"] == 1 and game["cash"] == 20_000
     assert products is not None and products["n"] == 8
+
+
+def test_fresh_game_starts_on_day_one_with_starting_capital(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "fresh.db"
+
+    assert ensure_game_seed(db_path) is True
+    assert ensure_game_seed(db_path) is False
+
+    with connection(db_path) as conn:
+        game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
+        days = fetch_all(conn, "SELECT * FROM days ORDER BY day")
+        stock = fetch_one(
+            conn,
+            "SELECT COALESCE(SUM(stock_qty), 0) AS n FROM listings",
+        )
+        weights = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS n, MIN(value) AS lo, MAX(value) AS hi FROM weights",
+        )
+        sales = fetch_one(conn, "SELECT COUNT(*) AS n FROM sales")
+        purchases = fetch_one(conn, "SELECT COUNT(*) AS n FROM purchases")
+        events = fetch_all(conn, "SELECT title FROM events ORDER BY id")
+
+    assert game is not None
+    assert (game["day"], game["phase"], game["cash"], game["level"]) == (
+        1,
+        "morning",
+        20_000,
+        1,
+    )
+    assert game["outcome"] == "active"
+    assert len(days) == 1
+    assert (days[0]["status"], days[0]["start_cash"]) == ("open", 20_000)
+    assert stock is not None and stock["n"] == 0
+    assert weights is not None
+    assert (weights["n"], weights["lo"], weights["hi"]) == (32, 1.0, 1.0)
+    assert sales is not None and sales["n"] == 0
+    assert purchases is not None and purchases["n"] == 0
+    assert [row["title"] for row in events] == [
+        "Ларёк открыт",
+        "День 1 открыт",
+    ]
+
+
+def test_app_startup_on_empty_db_starts_day_one(tmp_path: Path) -> None:
+    db_path = tmp_path / "app-fresh.db"
+    application = create_app(db_path)
+
+    with TestClient(application) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Подготовительное утро" in response.text or "День 1" in response.text
+    view = load_dashboard(db_path)
+    assert view.shell.day == 1
+    assert view.shell.cash == 20_000
+    assert view.totals.stock_units == 0
+    assert view.yesterday is None
+
+
+def test_existing_prologue_db_is_not_wiped_on_startup(tmp_path: Path) -> None:
+    db_path = tmp_path / "prologue.db"
+    assert ensure_demo_seed(db_path) is True
+
+    assert ensure_game_seed(db_path) is False
+
+    view = load_dashboard(db_path)
+    assert view.shell.day == 4
+    assert view.shell.cash == DEMO_CASH

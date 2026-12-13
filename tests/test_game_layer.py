@@ -86,8 +86,8 @@ def test_goal_latches_loss_at_deadline_and_restart_rebuilds(demo_db: Path) -> No
     restarted = restart_game(demo_db)
 
     assert restarted.is_active is True
-    assert restarted.day == 4
-    assert restarted.cash == 19_943
+    assert restarted.day == 1
+    assert restarted.cash == 20_000
 
 
 def test_daily_event_blocks_close_until_choice_is_applied(demo_db: Path) -> None:
