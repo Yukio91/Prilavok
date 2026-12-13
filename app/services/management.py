@@ -23,6 +23,7 @@ EVENT_KIND_LABELS = {
     "system": "Система",
     "weight": "Модель",
     "owner": "Владелец",
+    "automation": "Автоматизация",
 }
 
 
