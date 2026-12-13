@@ -9,7 +9,11 @@ from app.db import connection, fetch_all, fetch_one, init_db
 from app.domain.progression import POINT_PRODUCTS, SHOP_PRODUCTS
 from app.seed_demo import ensure_demo_seed
 from app.services.day import close_day
-from app.services.progression import ProgressionStateError, advance_progression
+from app.services.progression import (
+    ProgressionInputError,
+    ProgressionStateError,
+    buy_progression,
+)
 
 
 @pytest.fixture
@@ -23,13 +27,36 @@ def set_morning(db_path: Path, *, cash: int, day: int | None = None) -> None:
     """Make the open morning consistent with the requested cash and day."""
     with connection(db_path) as conn:
         conn.execute("UPDATE game SET cash = ? WHERE id = 1", (cash,))
+        if day is None:
+            conn.execute(
+                "UPDATE days SET start_cash = ?, purchases_cost = 0 "
+                "WHERE status = 'open'",
+                (cash,),
+            )
+            return
+        conn.execute("UPDATE game SET day = ? WHERE id = 1", (day,))
+        open_day = fetch_one(
+            conn,
+            "SELECT day FROM days WHERE status = 'open'",
+        )
+        if open_day is not None and int(open_day["day"]) == day:
+            conn.execute(
+                "UPDATE days SET start_cash = ?, purchases_cost = 0 "
+                "WHERE status = 'open'",
+                (cash,),
+            )
+            return
         conn.execute(
-            "UPDATE days SET start_cash = ?, purchases_cost = 0 "
-            "WHERE status = 'open'",
+            "UPDATE days SET status = 'closed', end_cash = ? WHERE status = 'open'",
             (cash,),
         )
-        if day is not None:
-            conn.execute("UPDATE game SET day = ? WHERE id = 1", (day,))
+        conn.execute(
+            """
+            INSERT INTO days (day, season_factor, season_label, status, start_cash)
+            VALUES (?, 1.0, 'Тестовый день', 'open', ?)
+            """,
+            (day, cash),
+        )
 
 
 def snapshot(db_path: Path) -> dict[str, object]:
@@ -37,7 +64,7 @@ def snapshot(db_path: Path) -> dict[str, object]:
     with connection(db_path) as conn:
         game = fetch_one(
             conn,
-            "SELECT day, phase, level, cash FROM game WHERE id = 1",
+            "SELECT day, phase, level, cash, outcome, outcome_day FROM game WHERE id = 1",
         )
         stores = tuple(
             dict(row)
@@ -69,6 +96,13 @@ def snapshot(db_path: Path) -> dict[str, object]:
             dict(row)
             for row in fetch_all(conn, "SELECT * FROM events ORDER BY id")
         )
+        investments = tuple(
+            dict(row)
+            for row in fetch_all(
+                conn,
+                "SELECT * FROM store_investments ORDER BY id",
+            )
+        )
 
     return {
         "game": dict(game) if game is not None else None,
@@ -78,22 +112,16 @@ def snapshot(db_path: Path) -> dict[str, object]:
         "weights": weights,
         "days": days,
         "events": events,
+        "investments": investments,
     }
 
 
-def test_demo_morning_is_a_noop(demo_db: Path) -> None:
+def test_demo_morning_cannot_buy_shop_yet(demo_db: Path) -> None:
     before = snapshot(demo_db)
 
-    result = advance_progression(demo_db)
+    with pytest.raises(ProgressionInputError, match="Взнос развития"):
+        buy_progression(demo_db, level=2)
 
-    assert result.day == 4
-    assert result.level_before == 1
-    assert result.level_after == 1
-    assert result.cash_before == 19_929
-    assert result.cash_after == 19_929
-    assert result.openings == ()
-    assert result.changed is False
-    assert result.products_added == ()
     assert snapshot(demo_db) == before
 
 
@@ -102,13 +130,13 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
 ) -> None:
     set_morning(demo_db, cash=30_000)
 
-    result = advance_progression(demo_db)
+    result = buy_progression(demo_db, level=2)
 
     assert result.day == 4
     assert result.level_before == 1
     assert result.level_after == 2
     assert result.cash_before == 30_000
-    assert result.cash_after == 30_000
+    assert result.cash_after == 25_000
     assert result.changed is True
     assert len(result.openings) == 1
     opening = result.openings[0]
@@ -116,6 +144,8 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
     assert opening.title == "Магазин открыт"
     assert opening.store_name == "Магазин на Садовой"
     assert opening.products == tuple(product.name for product in SHOP_PRODUCTS)
+    assert opening.fee == 5_000
+    assert opening.cash_after == 25_000
     assert "трафик 1 → 1,6" in opening.detail
     assert "аренда 150 → 350" in opening.detail
     assert "Сыр «Российский» 200 г" in opening.detail
@@ -149,9 +179,10 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
             "SELECT * FROM events WHERE kind = 'progress' "
             "AND title = 'Магазин открыт'",
         )
+        investment = fetch_one(conn, "SELECT * FROM store_investments")
 
     assert game is not None
-    assert (game["level"], game["cash"]) == (2, 30_000)
+    assert (game["level"], game["cash"]) == (2, 25_000)
     assert store is not None
     assert store["name"] == "Магазин на Садовой"
     assert store["kind"] == "shop"
@@ -168,21 +199,25 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
     assert event is not None
     assert event["title"] == "Магазин открыт"
     assert event["store_id"] == store["id"]
+    assert event["amount"] == -5_000
     assert "Новый ассортимент (+4)" in event["detail"]
     assert "Закупите новинки" in event["detail"]
+    assert investment is not None
+    assert (investment["day"], investment["level"], investment["amount"]) == (
+        4,
+        2,
+        5_000,
+    )
 
 
-def test_shop_upgrade_is_idempotent(demo_db: Path) -> None:
+def test_shop_upgrade_cannot_be_bought_twice(demo_db: Path) -> None:
     set_morning(demo_db, cash=30_000)
-    advance_progression(demo_db)
+    buy_progression(demo_db, level=2)
     before = snapshot(demo_db)
 
-    second = advance_progression(demo_db)
+    with pytest.raises(ProgressionInputError, match="уже открыт"):
+        buy_progression(demo_db, level=2)
 
-    assert second.level_before == 2
-    assert second.level_after == 2
-    assert second.openings == ()
-    assert second.changed is False
     assert snapshot(demo_db) == before
 
 
@@ -190,41 +225,49 @@ def test_second_point_opens_after_shop_and_requires_its_day(
     demo_db: Path,
 ) -> None:
     set_morning(demo_db, cash=30_000)
-    advance_progression(demo_db)
+    buy_progression(demo_db, level=2)
 
     set_morning(demo_db, cash=60_000, day=6)
-    too_early = advance_progression(demo_db)
-    assert too_early.level_before == 2
-    assert too_early.openings == ()
+    with pytest.raises(ProgressionInputError, match="Взнос развития"):
+        buy_progression(demo_db, level=3)
 
     set_morning(demo_db, cash=60_000, day=7)
-    result = advance_progression(demo_db)
+    result = buy_progression(demo_db, level=3)
 
     assert result.level_before == 2
     assert result.level_after == 3
+    assert result.cash_after == 45_000
     assert len(result.openings) == 1
     assert result.openings[0].title == "Вторая точка открыта"
+    assert result.openings[0].fee == 15_000
 
 
-def test_high_cash_opens_the_whole_chain_and_full_assortment(
+def test_manual_purchases_open_the_whole_chain_and_full_assortment(
     demo_db: Path,
 ) -> None:
     set_morning(demo_db, cash=100_000, day=10)
 
-    result = advance_progression(demo_db)
+    shop_result = buy_progression(demo_db, level=2)
+    point_result = buy_progression(demo_db, level=3)
+    openings = shop_result.openings + point_result.openings
 
-    assert result.level_before == 1
-    assert result.level_after == 3
-    assert [opening.level for opening in result.openings] == [2, 3]
-    assert [opening.title for opening in result.openings] == [
+    assert shop_result.level_before == 1
+    assert shop_result.level_after == 2
+    assert point_result.level_before == 2
+    assert point_result.level_after == 3
+    assert [opening.level for opening in openings] == [2, 3]
+    assert [opening.title for opening in openings] == [
         "Магазин открыт",
         "Вторая точка открыта",
     ]
-    assert result.products_added == tuple(
-        product.name for product in SHOP_PRODUCTS + POINT_PRODUCTS
+    assert point_result.products_added == tuple(
+        product.name for product in POINT_PRODUCTS
     )
-    assert result.cash_before == 100_000
-    assert result.cash_after == 100_000
+    assert shop_result.products_added == tuple(
+        product.name for product in SHOP_PRODUCTS
+    )
+    assert point_result.cash_before == 95_000
+    assert point_result.cash_after == 80_000
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
@@ -269,11 +312,12 @@ def test_high_cash_opens_the_whole_chain_and_full_assortment(
 
 def test_raised_shop_rent_and_new_listings_close_a_day(demo_db: Path) -> None:
     set_morning(demo_db, cash=30_000)
-    advance_progression(demo_db)
+    buy_progression(demo_db, level=2)
 
     report = close_day(demo_db)
 
     assert report.start_cash == 30_000
+    assert report.investments == 5_000
     assert report.rent == 350
     assert len(report.lines) == 12
     with connection(demo_db) as conn:
@@ -297,13 +341,14 @@ def test_failed_progress_event_rolls_back_everything(
         title: str,
         detail: str,
         store_id: int | None = None,
+        amount: int | None = None,
     ) -> None:
         raise RuntimeError("progress event failed")
 
     monkeypatch.setattr(progression_service, "_insert_event", explode)
 
     with pytest.raises(RuntimeError, match="progress event failed"):
-        advance_progression(demo_db)
+        buy_progression(demo_db, level=2)
 
     assert snapshot(demo_db) == before
 
@@ -316,7 +361,7 @@ def test_no_active_stores_is_rejected(demo_db: Path) -> None:
     before = snapshot(demo_db)
 
     with pytest.raises(ProgressionStateError, match="no active stores"):
-        advance_progression(demo_db)
+        buy_progression(demo_db, level=2)
 
     assert snapshot(demo_db) == before
 
@@ -326,7 +371,7 @@ def test_missing_game_is_rejected(tmp_path: Path) -> None:
     init_db(path)
 
     with pytest.raises(ProgressionStateError, match="game row is missing"):
-        advance_progression(path)
+        buy_progression(path, level=2)
 
 
 def test_existing_inactive_product_is_reactivated_without_duplicate(
@@ -345,7 +390,7 @@ def test_existing_inactive_product_is_reactivated_without_duplicate(
         cheese_id = int(cursor.lastrowid)
     set_morning(demo_db, cash=30_000)
 
-    advance_progression(demo_db)
+    buy_progression(demo_db, level=2)
 
     with connection(demo_db) as conn:
         rows = fetch_all(
@@ -371,7 +416,7 @@ def test_existing_inactive_product_is_reactivated_without_duplicate(
 
 
 def test_progressed_demo_is_not_reseeded(demo_db: Path) -> None:
-    set_morning(demo_db, cash=100_000, day=10)
-    advance_progression(demo_db)
+    set_morning(demo_db, cash=100_000)
+    buy_progression(demo_db, level=2)
 
     assert ensure_demo_seed(demo_db) is False

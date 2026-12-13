@@ -160,6 +160,12 @@
                 </dd>
               </div>
               <div class="is-minus">
+                <dt>Инвестиции в развитие</dt>
+                <dd>
+                  {% if view.report.investments > 0 %}−{{ view.report.investments|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-minus">
                 <dt>Забрано владельцем</dt>
                 <dd>
                   {% if view.report.withdrawn > 0 %}−{{ view.report.withdrawn|money }} ₽{% else %}0 ₽{% endif %}
@@ -183,7 +189,7 @@
               </div>
             </dl>
             <p class="hint">
-              Касса в конце = старт − закупки − забрано + выручка − аренда.
+              Касса в конце = старт − закупки − инвестиции − забрано + выручка − аренда.
               Закупки списаны с кассы в момент покупки, поэтому в прибыли
               повторно не вычитаются.
             </p>
@@ -344,6 +350,10 @@
           <div>
             <dt>Закупки дня</dt>
             <dd>{{ view.report.purchases_cost|money }} ₽</dd>
+          </div>
+          <div>
+            <dt>Инвестиции дня</dt>
+            <dd>{{ view.report.investments|money }} ₽</dd>
           </div>
           <div>
             <dt>Забрано за день</dt>

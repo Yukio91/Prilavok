@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS, apply_discount, forecast_units
+from app.domain.goal import GoalProgress, goal_progress
 from app.domain.progression import (
     LEVEL_RULES,
     MAX_LEVEL,
@@ -17,7 +18,8 @@ from app.domain.progression import (
     SHOP_RENT,
     SHOP_TRAFFIC,
 )
-from app.formatting import format_ru_number
+from app.formatting import format_money, format_ru_number
+from app.services.daily_events import DailyEventView, load_daily_event_locked
 from app.services.owner import OwnerView, load_owner_view
 
 PHASE_LABELS = {"morning": "Утро", "evening": "Вечер"}
@@ -35,6 +37,8 @@ EVENT_KIND_LABELS = {
     "weight": "Модель",
     "owner": "Владелец",
     "automation": "Автоматизация",
+    "event": "Событие",
+    "goal": "Итог партии",
 }
 
 
@@ -58,6 +62,10 @@ class LayoutState:
     level_label: str
     store_names: tuple[str, ...]
     season_label: str
+    outcome: str = "active"
+    outcome_day: int | None = None
+    goal_day: int = 26
+    goal_cash: int = 100_000
 
 
 @dataclass(frozen=True)
@@ -75,6 +83,12 @@ class StoreView:
     stock_cost: int
     promo_count: int
     expected_revenue: int
+    forecast_units: int = 0
+    yesterday_sold_units: int = 0
+    yesterday_lost_units: int = 0
+    shoppers_expected: int = 0
+    shoppers_bought: int = 0
+    shoppers_lost: int = 0
 
 
 @dataclass(frozen=True)
@@ -159,6 +173,8 @@ class ProgressView:
     day_percent: int
     cash_percent: int
     perk: str
+    fee: int = 0
+    can_buy: bool = False
 
 
 @dataclass(frozen=True)
@@ -203,6 +219,8 @@ class DashboardView:
     season_label: str
     season_factor: float
     open_day: bool
+    goal: GoalProgress | None = None
+    pending_event: DailyEventView | None = None
 
     @property
     def headline(self) -> str:
@@ -276,12 +294,21 @@ def load_dashboard(
             stores=stores,
             cash=int(game["cash"]),
         )
-        store_views = _build_stores(stores, computed)
         events = _load_events(conn, limit=event_limit)
-        yesterday, yesterday_title = _load_yesterday(
+        yesterday, yesterday_title, yesterday_by_store = _load_yesterday(
             conn,
             day=int(game["day"]),
             phase=str(game["phase"]),
+        )
+        store_views = _build_stores(
+            stores,
+            computed,
+            yesterday_by_store=yesterday_by_store,
+        )
+        pending_event = load_daily_event_locked(
+            conn,
+            int(game["day"]),
+            pending_only=True,
         )
         rent = sum(int(store["rent_per_day"]) for store in stores)
         owner = load_owner_view(
@@ -301,6 +328,10 @@ def load_dashboard(
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(store.name for store in store_views),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
     return DashboardView(
         shell=shell,
@@ -311,6 +342,8 @@ def load_dashboard(
             level=int(game["level"]),
             day=int(game["day"]),
             cash=int(game["cash"]),
+            phase=str(game["phase"]),
+            outcome=str(game["outcome"]),
         ),
         owner=owner,
         events=events,
@@ -319,6 +352,16 @@ def load_dashboard(
         season_label=str(day_row["season_label"]),
         season_factor=season_factor,
         open_day=str(day_row["status"]) == "open" and str(game["phase"]) == "morning",
+        goal=goal_progress(
+            day=int(game["day"]),
+            cash=int(game["cash"]),
+            level=int(game["level"]),
+            outcome=str(game["outcome"]),
+            outcome_day=game["outcome_day"],
+            goal_day=int(game["goal_day"]),
+            goal_cash=int(game["goal_cash"]),
+        ),
+        pending_event=pending_event,
     )
 
 
@@ -583,11 +626,16 @@ def _build_totals(
 def _build_stores(
     stores: list[sqlite3.Row],
     computed: list[_ComputedListing],
+    *,
+    yesterday_by_store: dict[int, tuple[int, int]] | None = None,
 ) -> tuple[StoreView, ...]:
+    yesterday_by_store = yesterday_by_store or {}
     views: list[StoreView] = []
     for store in stores:
         store_id = int(store["id"])
         items = [item for item in computed if item.store_id == store_id]
+        forecast_units = sum(item.forecast_units for item in items)
+        sold_units, lost_units = yesterday_by_store.get(store_id, (0, 0))
         views.append(
             StoreView(
                 id=store_id,
@@ -601,12 +649,29 @@ def _build_stores(
                 stock_cost=sum(item.stock_cost for item in items),
                 promo_count=sum(1 for item in items if item.promo_discount > 0),
                 expected_revenue=sum(item.expected_revenue for item in items),
+                forecast_units=forecast_units,
+                yesterday_sold_units=sold_units,
+                yesterday_lost_units=lost_units,
+                shoppers_expected=max(2, min(6, 1 + forecast_units // 18)),
+                shoppers_bought=(
+                    0
+                    if sold_units == 0
+                    else max(1, min(5, (sold_units + 19) // 20))
+                ),
+                shoppers_lost=max(0, min(2, lost_units)),
             )
         )
     return tuple(views)
 
 
-def _build_progress(*, level: int, day: int, cash: int) -> ProgressView:
+def _build_progress(
+    *,
+    level: int,
+    day: int,
+    cash: int,
+    phase: str = "morning",
+    outcome: str = "active",
+) -> ProgressView:
     levels = tuple(
         LevelStep(
             level=value,
@@ -645,12 +710,12 @@ def _build_progress(*, level: int, day: int, cash: int) -> ProgressView:
     if level == 1:
         perk = (
             f"Трафик {format_ru_number(SHOP_TRAFFIC)} · аренда {SHOP_RENT} ₽/день · "
-            f"+{len(rule.products)} SKU"
+            f"взнос {format_money(rule.fee)} ₽ · +{len(rule.products)} SKU"
         )
     else:
         perk = (
             f"Трафик {format_ru_number(POINT_TRAFFIC)} · аренда {POINT_RENT} ₽/день · "
-            f"+{len(rule.products)} SKU"
+            f"взнос {format_money(rule.fee)} ₽ · +{len(rule.products)} SKU"
         )
 
     return ProgressView(
@@ -668,6 +733,14 @@ def _build_progress(*, level: int, day: int, cash: int) -> ProgressView:
         day_percent=min(100, day * 100 // rule.min_day),
         cash_percent=min(100, cash * 100 // rule.min_cash),
         perk=perk,
+        fee=int(rule.fee),
+        can_buy=(
+            day_met
+            and cash_met
+            and cash - int(rule.fee) >= 0
+            and phase == "morning"
+            and outcome == "active"
+        ),
     )
 
 
@@ -697,10 +770,10 @@ def _load_yesterday(
     *,
     day: int,
     phase: str,
-) -> tuple[YesterdayView | None, str]:
+) -> tuple[YesterdayView | None, str, dict[int, tuple[int, int]]]:
     target = day - 1 if phase == "morning" else day
     if target < 1:
-        return None, "Вчера"
+        return None, "Вчера", {}
     row = fetch_one(
         conn,
         "SELECT day, season_label, revenue, net_profit, sold_units, "
@@ -708,8 +781,27 @@ def _load_yesterday(
         (target,),
     )
     if row is None:
-        return None, "Вчера" if phase == "morning" else "Итог дня"
+        return None, "Вчера" if phase == "morning" else "Итог дня", {}
     title = "Вчера" if phase == "morning" else "Итог дня"
+    store_rows = fetch_all(
+        conn,
+        """
+        SELECT store_id,
+               COALESCE(SUM(sold_units), 0) AS sold_units,
+               COALESCE(SUM(lost_units), 0) AS lost_units
+        FROM sales
+        WHERE day = ?
+        GROUP BY store_id
+        """,
+        (target,),
+    )
+    by_store = {
+        int(item["store_id"]): (
+            int(item["sold_units"]),
+            int(item["lost_units"]),
+        )
+        for item in store_rows
+    }
     return (
         YesterdayView(
             day=int(row["day"]),
@@ -721,4 +813,5 @@ def _load_yesterday(
             lost_revenue=int(row["lost_revenue"]),
         ),
         title,
+        by_store,
     )

@@ -37,7 +37,7 @@ def test_demo_management_matches_the_morning_state(demo_db: Path) -> None:
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
     assert view.shell.phase_label == "Утро"
-    assert view.shell.cash == 19_929
+    assert view.shell.cash == 19_943
     assert view.shell.level_label == "Ларёк"
     assert view.can_edit is True
     assert view.closed_note == ""
@@ -53,9 +53,9 @@ def test_demo_management_matches_the_morning_state(demo_db: Path) -> None:
     assert totals.expected_gross == 1_971
     assert totals.promo_count == 1
     assert totals.low_stock_count == 3
-    assert totals.cash == 19_929
+    assert totals.cash == 19_943
     assert totals.rent == 150
-    assert totals.budget == 19_779
+    assert totals.budget == 19_793
     assert totals.margin_percent == 38
 
     assert len(view.rows) == 8
@@ -102,8 +102,8 @@ def test_management_page_renders_all_shelves(demo_db: Path) -> None:
     assert response.status_code == 200
     text = response.text
     assert "Управление полками" in text
-    assert "19 929 ₽" in text
-    assert "19 779 ₽" in text
+    assert "19 943 ₽" in text
+    assert "19 793 ₽" in text
     assert "5 182 ₽" in text
     assert "Купить" in text
     assert "Ларёк на Садовой" in text
@@ -139,11 +139,11 @@ def test_purchase_adds_stock_cash_and_journal(demo_db: Path) -> None:
     assert text.count("Закупка: Хлеб «Кирпичик»") >= 2
     assert "остаток 16 → 18" in text
     assert "-56 ₽" in text
-    assert "19 873 ₽" in text
+    assert "19 887 ₽" in text
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
-        assert game is not None and game["cash"] == 19_873
+        assert game is not None and game["cash"] == 19_887
         stock = fetch_one(
             conn,
             "SELECT stock_qty FROM listings WHERE id = ?",
@@ -177,7 +177,7 @@ def test_purchase_adds_stock_cash_and_journal(demo_db: Path) -> None:
     assert bread.recommended_qty == 2
 
     dashboard = load_dashboard(demo_db)
-    assert dashboard.shell.cash == 19_873
+    assert dashboard.shell.cash == 19_887
     assert dashboard.totals.stock_units == 82
     assert dashboard.totals.expected_revenue == 5_266
 
@@ -197,11 +197,11 @@ def test_purchase_respects_the_rent_reserve(demo_db: Path) -> None:
 
     assert response.status_code == 400
     assert "Не хватает денег" in response.text
-    assert "доступно 19 779 ₽" in response.text
+    assert "доступно 19 793 ₽" in response.text
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
-        assert game is not None and game["cash"] == 19_929
+        assert game is not None and game["cash"] == 19_943
         stock = fetch_one(
             conn,
             "SELECT stock_qty FROM listings WHERE id = ?",
@@ -450,7 +450,7 @@ def test_actions_are_blocked_after_close(demo_db: Path) -> None:
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
         assert game is not None
-        assert game["cash"] == 24_961
+        assert game["cash"] == 24_975
         listing = fetch_one(
             conn,
             "SELECT price, promo_discount, stock_qty FROM listings WHERE id = ?",
@@ -531,7 +531,7 @@ def test_manual_purchase_flows_into_close_day(demo_db: Path) -> None:
 
     assert report.purchases_cost == 56
     assert report.rent == 150
-    assert report.end_cash == 19_873 + report.revenue - 150
+    assert report.end_cash == 19_887 + report.revenue - 150
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT cash, phase FROM game WHERE id = 1")
         assert game is not None
@@ -550,7 +550,7 @@ def test_management_page_does_not_change_state(demo_db: Path) -> None:
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT day, phase, cash, level FROM game WHERE id = 1")
         assert game is not None
-        assert dict(game) == {"day": 4, "phase": "morning", "cash": 19_929, "level": 1}
+        assert dict(game) == {"day": 4, "phase": "morning", "cash": 19_943, "level": 1}
         events = fetch_one(conn, "SELECT COUNT(*) AS n FROM events")
         purchases = fetch_one(conn, "SELECT COUNT(*) AS n FROM purchases")
         products = fetch_one(conn, "SELECT COUNT(*) AS n FROM products")

@@ -34,7 +34,7 @@ def test_owner_starts_empty_and_available_excludes_rent(demo_db: Path) -> None:
     assert view.owner.total_withdrawn == 0
     assert view.owner.withdrawn_today == 0
     assert view.owner.rent == 150
-    assert view.owner.available == 19_779
+    assert view.owner.available == 19_793
     assert view.owner.can_withdraw is True
 
 
@@ -43,10 +43,10 @@ def test_withdraw_moves_cash_to_the_owner(demo_db: Path) -> None:
 
     assert action.day == 4
     assert action.amount == 5_000
-    assert action.cash_before == 19_929
-    assert action.cash_after == 14_929
-    assert action.available_before == 19_779
-    assert action.available_after == 14_779
+    assert action.cash_before == 19_943
+    assert action.cash_after == 14_943
+    assert action.available_before == 19_793
+    assert action.available_after == 14_793
     assert action.total_withdrawn == 5_000
     assert action.event_id > 0
 
@@ -57,12 +57,12 @@ def test_withdraw_moves_cash_to_the_owner(demo_db: Path) -> None:
             conn,
             "SELECT * FROM events WHERE kind = 'owner' ORDER BY id DESC LIMIT 1",
         )
-    assert game is not None and game["cash"] == 14_929
+    assert game is not None and game["cash"] == 14_943
     assert row is not None
     assert row["day"] == 4
     assert row["amount"] == 5_000
-    assert row["cash_before"] == 19_929
-    assert row["cash_after"] == 14_929
+    assert row["cash_before"] == 19_943
+    assert row["cash_after"] == 14_943
     assert event is not None
     assert event["day"] == 4
     assert event["amount"] == -5_000
@@ -70,24 +70,24 @@ def test_withdraw_moves_cash_to_the_owner(demo_db: Path) -> None:
     assert "Всего владельцу: 5 000 ₽" in event["detail"]
 
     view = load_dashboard(demo_db)
-    assert view.shell.cash == 14_929
+    assert view.shell.cash == 14_943
     assert view.owner.total_withdrawn == 5_000
     assert view.owner.withdrawn_today == 5_000
-    assert view.owner.available == 14_779
+    assert view.owner.available == 14_793
 
 
 def test_withdraw_rejects_more_than_free_cash_without_changes(demo_db: Path) -> None:
     with connection(demo_db) as conn:
         before_events = fetch_one(conn, "SELECT COUNT(*) AS n FROM events")
 
-    with pytest.raises(OwnerInputError, match="не больше 19 779 ₽"):
-        withdraw(19_780, demo_db)
+    with pytest.raises(OwnerInputError, match="не больше 19 793 ₽"):
+        withdraw(19_794, demo_db)
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
         owners = fetch_one(conn, "SELECT COUNT(*) AS n FROM owner_withdrawals")
         after_events = fetch_one(conn, "SELECT COUNT(*) AS n FROM events")
-    assert game is not None and game["cash"] == 19_929
+    assert game is not None and game["cash"] == 19_943
     assert owners is not None and owners["n"] == 0
     assert before_events is not None and after_events is not None
     assert before_events["n"] == after_events["n"]
@@ -101,7 +101,7 @@ def test_withdraw_rejects_non_positive_amounts(demo_db: Path, amount: int) -> No
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
         owners = fetch_one(conn, "SELECT COUNT(*) AS n FROM owner_withdrawals")
-    assert game is not None and game["cash"] == 19_929
+    assert game is not None and game["cash"] == 19_943
     assert owners is not None and owners["n"] == 0
 
 
@@ -114,7 +114,7 @@ def test_withdraw_is_rejected_in_the_evening(demo_db: Path) -> None:
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
         owners = fetch_one(conn, "SELECT COUNT(*) AS n FROM owner_withdrawals")
-    assert game is not None and game["cash"] == 24_961
+    assert game is not None and game["cash"] == 24_975
     assert owners is not None and owners["n"] == 0
 
 
@@ -123,11 +123,11 @@ def test_report_reconciles_cash_with_a_withdrawal(demo_db: Path) -> None:
     report = close_day(demo_db)
 
     assert report.withdrawn == 5_000
-    assert report.start_cash == 19_929
+    assert report.start_cash == 19_943
     assert report.purchases_cost == 0
     assert report.revenue == 5_182
     assert report.rent == 150
-    assert report.end_cash == 19_961
+    assert report.end_cash == 19_975
     assert (
         report.start_cash
         - report.purchases_cost
@@ -140,7 +140,7 @@ def test_report_reconciles_cash_with_a_withdrawal(demo_db: Path) -> None:
     stored = get_day_report(4, demo_db)
     assert stored is not None
     assert stored.withdrawn == 5_000
-    assert stored.end_cash == 19_961
+    assert stored.end_cash == 19_975
 
     view = load_report(demo_db)
     assert view.report is not None
@@ -159,7 +159,7 @@ def test_purchase_after_withdrawal_keeps_cash_reconciled(demo_db: Path) -> None:
 
     action = purchase(demo_db, bread.listing_id, 2)
 
-    assert action.cash_after == 14_873
+    assert action.cash_after == 14_887
     report = close_day(demo_db)
     assert report.purchases_cost == 56
     assert report.withdrawn == 5_000
@@ -175,15 +175,15 @@ def test_withdrawal_is_carried_into_the_next_morning(demo_db: Path) -> None:
     close_day(demo_db)
     result = start_next_day(demo_db)
 
-    assert result.start_cash == 19_961
-    assert result.cash_after == 19_961
+    assert result.start_cash == 19_975
+    assert result.cash_after == 19_975
 
     view = load_dashboard(demo_db)
     assert view.shell.day == 5
-    assert view.shell.cash == 19_961
+    assert view.shell.cash == 19_975
     assert view.owner.total_withdrawn == 5_000
     assert view.owner.withdrawn_today == 0
-    assert view.owner.available == 19_811
+    assert view.owner.available == 19_825
     assert view.owner.can_withdraw is True
 
     with connection(demo_db) as conn:
@@ -197,8 +197,8 @@ def test_withdrawals_accumulate_across_days(demo_db: Path) -> None:
     second = withdraw(2_000, demo_db)
 
     assert second.day == 5
-    assert second.cash_before == 23_961
-    assert second.cash_after == 21_961
+    assert second.cash_before == 23_975
+    assert second.cash_after == 21_975
     assert second.total_withdrawn == 3_000
 
     with connection(demo_db) as conn:
@@ -222,7 +222,7 @@ def test_dashboard_post_withdraws_and_shows_the_result(demo_db: Path) -> None:
     text = response.text
     assert "Забрано 5 000 ₽" in text
     assert "Всего владельцем забрано" in text
-    assert "14 929 ₽" in text
+    assert "14 943 ₽" in text
     assert "Деньги владельца" in text
     assert "Владелец забрал 5 000 ₽" in text
     assert 'action="/owner/withdraw"' in text
@@ -234,12 +234,12 @@ def test_dashboard_post_rejects_an_oversized_withdrawal(demo_db: Path) -> None:
         response = client.post("/owner/withdraw", data={"amount": "999999"})
 
     assert response.status_code == 400
-    assert "Можно забрать не больше 19 779 ₽" in response.text
+    assert "Можно забрать не больше 19 793 ₽" in response.text
     assert "Касса бизнеса не изменилась" in response.text
 
     with connection(demo_db) as conn:
         game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
-    assert game is not None and game["cash"] == 19_929
+    assert game is not None and game["cash"] == 19_943
 
 
 def test_dashboard_post_rejects_non_numeric_amount_without_changes(demo_db: Path) -> None:
@@ -302,7 +302,7 @@ def test_report_page_shows_the_owner_reconciliation(demo_db: Path) -> None:
     assert "−5 000 ₽" in text
     assert "Забрано за день" in text
     assert "Владельцу всего" in text
-    assert "19 961 ₽" in text
+    assert "19 975 ₽" in text
 
 
 def test_demo_rebuild_clears_owner_withdrawals(demo_db: Path) -> None:
@@ -319,5 +319,5 @@ def test_demo_rebuild_clears_owner_withdrawals(demo_db: Path) -> None:
     assert game is not None
     assert game["day"] == 4
     assert game["phase"] == "morning"
-    assert game["cash"] == 19_929
+    assert game["cash"] == 19_943
     assert load_dashboard(demo_db).owner.total_withdrawn == 0

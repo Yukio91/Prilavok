@@ -56,8 +56,8 @@ def test_view_describes_the_demo_before_generation(demo_db: Path) -> None:
 
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
-    assert view.shell.cash == 19_929
-    assert view.events_total == 37
+    assert view.shell.cash == 19_943
+    assert view.events_total == 16
     assert view.closed_days == 3
     assert view.listings_total == 8
     assert view.can_generate is True
@@ -74,12 +74,12 @@ def test_generation_creates_a_reconciled_stream(demo_db: Path) -> None:
     assert result.end_day == 9
     assert result.purchases >= 5
     assert result.sales >= 40
-    assert result.events > 100
+    assert result.events >= 70
     assert result.cash_after != result.cash_before
     assert "Дни 4–8" in result.detail
-    assert "41 закупка, 44 строки продаж и 101 новое событие" in result.detail
+    assert "41 закупка, 44 строки продаж и 71 новое событие" in result.detail
     assert "Сейчас утро дня 9" in result.detail
-    assert "Касса 19 929 → 35 664 ₽" in result.detail
+    assert "Касса 19 943 → 31 639 ₽" in result.detail
 
     counts = _counts(demo_db)
     assert counts["day"] == 9

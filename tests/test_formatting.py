@@ -10,7 +10,7 @@ from app.formatting import (
 
 
 def test_money_uses_spaces_as_thousands_separators() -> None:
-    assert format_money(19_929) == "19 929"
+    assert format_money(19_943) == "19 943"
     assert format_money(1_000_000) == "1 000 000"
     assert format_money(0) == "0"
 

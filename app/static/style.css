@@ -478,6 +478,8 @@ a.nav-link:hover {
 .shopper-a .shopper-body { fill: #365f7d; }
 .shopper-b .shopper-body { fill: #b8543f; }
 .shopper-c .shopper-body { fill: #6d7d3c; }
+.shopper-lost .shopper-body { fill: #9a958a; }
+.shopper-lost .shopper-head { fill: #cbb59b; }
 
 @keyframes world-bob {
   from { transform: translateY(0); }
@@ -795,6 +797,16 @@ a.nav-link:hover {
 .kind-automation {
   color: #31556b;
   background: #e1edf4;
+}
+
+.kind-event {
+  color: #6d3f7a;
+  background: #f0e2f2;
+}
+
+.kind-goal {
+  color: #fffdf8;
+  background: #7a4d09;
 }
 
 .event-detail {
@@ -1378,6 +1390,93 @@ a.nav-link:hover {
   background: var(--green-dark);
 }
 
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.daily-event-banner {
+  align-items: flex-start;
+}
+
+.daily-event-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.daily-event-options form {
+  margin: 0;
+}
+
+.daily-event-choice {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  background: #fffdf8;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.daily-event-choice:hover {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.daily-event-choice strong {
+  font-size: 13px;
+}
+
+.daily-event-choice small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.goal-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.goal-head span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.goal-box p {
+  margin: 7px 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.goal-facts {
+  margin-bottom: 12px;
+}
+
+.progress-buy {
+  margin-top: 12px;
+}
+
 .btn-day {
   width: 100%;
   border-color: rgba(255, 253, 248, 0.28);
@@ -1905,6 +2004,18 @@ a.nav-link:hover {
   line-height: 1.65;
 }
 
+.shelf-filter-panel {
+  margin-bottom: 18px;
+}
+
+.manage-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 0 20px 18px;
+}
+
 .journal-filter-panel {
   margin-bottom: 18px;
 }
@@ -1987,7 +2098,7 @@ a.nav-link:hover {
 }
 
 .journal-reconcile-table {
-  min-width: 900px;
+  min-width: 980px;
   table-layout: fixed;
 }
 
@@ -2046,7 +2157,8 @@ a.nav-link:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .journal-filters {
+  .journal-filters,
+  .manage-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2196,7 +2308,8 @@ a.nav-link:hover {
     grid-template-columns: 1fr;
   }
 
-  .journal-filters {
+  .journal-filters,
+  .manage-filters {
     grid-template-columns: 1fr;
     padding: 0 16px 16px;
   }
@@ -2225,6 +2338,10 @@ a.nav-link:hover {
   .facts dd {
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  .daily-event-options {
+    grid-template-columns: 1fr;
   }
 
   .event {

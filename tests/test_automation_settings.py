@@ -40,9 +40,9 @@ def test_automation_view_shows_the_demo_defaults(demo_db: Path) -> None:
 
     assert view.shell.day == 4
     assert view.shell.phase == "morning"
-    assert view.shell.cash == 19_929
+    assert view.shell.cash == 19_943
     assert view.rent == 150
-    assert view.budget == 19_779
+    assert view.budget == 19_793
     assert view.next_day == 5
     assert view.can_edit is True
     assert view.settings.order_enabled is False
@@ -70,7 +70,7 @@ def test_automation_page_renders_the_form_and_navigation(demo_db: Path) -> None:
         "Сохранить настройки",
         "Последние срабатывания",
         "Автоматизация пока не срабатывала",
-        "19 779 ₽",
+        "19 793 ₽",
     ):
         assert fragment in text
     assert 'href="/automation"' in text

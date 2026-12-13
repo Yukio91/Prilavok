@@ -10,6 +10,7 @@ from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS, apply_discount, forecast_units
 from app.formatting import format_money
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
+from app.services.ledger import investments_for_day
 from app.services.owner import withdrawn_for_day
 
 PROMO_DISCOUNTS = (0, 5, 10, 15)
@@ -24,6 +25,8 @@ EVENT_KIND_LABELS = {
     "weight": "Модель",
     "owner": "Владелец",
     "automation": "Автоматизация",
+    "event": "Событие",
+    "goal": "Итог партии",
 }
 
 
@@ -116,6 +119,14 @@ class ManagementEvent:
 
 
 @dataclass(frozen=True)
+class ManageOption:
+    """One select option for the management filters."""
+
+    value: str
+    label: str
+
+
+@dataclass(frozen=True)
 class ManagementView:
     """Everything the management template renders."""
 
@@ -127,6 +138,10 @@ class ManagementView:
     season_factor: float
     can_edit: bool
     closed_note: str
+    query: str = ""
+    store_id: int | None = None
+    status: str | None = None
+    store_options: tuple[ManageOption, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -148,10 +163,20 @@ def load_management(
     db_path: str | Path | None = None,
     *,
     event_limit: int = 8,
+    query: str = "",
+    store_id: int | None = None,
+    status: str | None = None,
 ) -> ManagementView:
     """Build the management projection without changing any state."""
     if isinstance(event_limit, bool) or not isinstance(event_limit, int) or event_limit < 0:
         raise ValueError("event_limit must be a non-negative integer")
+    normalized_query = query.strip()
+    normalized_store_id = (
+        store_id
+        if isinstance(store_id, int) and not isinstance(store_id, bool) and store_id >= 1
+        else None
+    )
+    normalized_status = status if status in {"ok", "low", "out"} else None
 
     path = resolve_db_path(db_path)
 
@@ -179,6 +204,22 @@ def load_management(
             )
             for row in rows
         )
+        if normalized_query or normalized_store_id is not None or normalized_status:
+            needle = normalized_query.casefold()
+
+            def _matches(row: ManageRow) -> bool:
+                if normalized_store_id is not None and row.store_id != normalized_store_id:
+                    return False
+                if normalized_status is not None and row.status != normalized_status:
+                    return False
+                if needle:
+                    haystack = (
+                        f"{row.name} {row.sku} {row.category} {row.store_name}"
+                    ).casefold()
+                    return needle in haystack
+                return True
+
+            manage_rows = tuple(row for row in manage_rows if _matches(row))
         rent = sum(int(store["rent_per_day"]) for store in stores)
         cash = int(game["cash"])
         forecast_revenue = sum(row.expected_revenue for row in manage_rows)
@@ -203,7 +244,7 @@ def load_management(
             margin_percent=margin_percent,
         )
 
-    can_edit = str(game["phase"]) == "morning"
+    can_edit = str(game["phase"]) == "morning" and str(game["outcome"]) == "active"
     shell = LayoutState(
         day=int(game["day"]),
         phase=str(game["phase"]),
@@ -213,6 +254,10 @@ def load_management(
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(store["name"]) for store in stores),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
     return ManagementView(
         shell=shell,
@@ -225,7 +270,19 @@ def load_management(
         closed_note=(
             ""
             if can_edit
-            else "День закрыт. Закупка, цены и промо откроются с новым утром."
+            else (
+                "Партия завершена. Полки доступны только для просмотра; "
+                "начните новую партию на дашборде."
+                if str(game["outcome"]) != "active"
+                else "День закрыт. Закупка, цены и промо откроются с новым утром."
+            )
+        ),
+        query=normalized_query,
+        store_id=normalized_store_id,
+        status=normalized_status,
+        store_options=tuple(
+            ManageOption(value=str(store["id"]), label=str(store["name"]))
+            for store in stores
         ),
     )
 
@@ -249,7 +306,8 @@ def purchase(
         rent = sum(int(store["rent_per_day"]) for store in stores)
         purchases_cost = _purchases_cost(conn, day)
         withdrawn = withdrawn_for_day(conn, day)
-        _check_cash(day, day_row, cash, purchases_cost, withdrawn)
+        investments = investments_for_day(conn, day)
+        _check_cash(day, day_row, cash, purchases_cost, withdrawn, investments)
 
         unit_cost = _positive_cost(listing.cost)
         total = unit_cost * quantity
@@ -472,6 +530,10 @@ def _load_morning(
         raise ManagementStateError("game row is missing")
     if str(game["phase"]) != "morning":
         raise ManagementStateError("day is already closed")
+    if str(game["outcome"]) != "active":
+        raise ManagementStateError(
+            "Партия завершена. Начните новую партию, чтобы менять полки."
+        )
     day_row = fetch_one(conn, "SELECT * FROM days WHERE status = 'open'")
     if day_row is None:
         raise ManagementStateError("no open day")
@@ -683,14 +745,16 @@ def _check_cash(
     cash: int,
     purchases_cost: int,
     withdrawn: int,
+    investments: int = 0,
 ) -> None:
-    expected = int(day_row["start_cash"]) - purchases_cost - withdrawn
+    expected = int(day_row["start_cash"]) - purchases_cost - investments - withdrawn
     if cash != expected:
         raise ManagementStateError(
             f"Сверка кассы не сошлась перед днём {day}: в кассе {cash} ₽, "
             f"по журналу {expected} ₽ "
             f"(старт {int(day_row['start_cash'])} ₽ − закупки "
-            f"{purchases_cost} ₽ − владельцу {withdrawn} ₽)."
+            f"{purchases_cost} ₽ − инвестиции {investments} ₽ "
+            f"− владельцу {withdrawn} ₽)."
         )
 
 

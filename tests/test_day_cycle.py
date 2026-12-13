@@ -7,8 +7,10 @@ import pytest
 from app.db import connection, fetch_all, fetch_one
 from app.seed_demo import ensure_demo_seed
 from app.services import day_cycle
+from app.services.daily_events import load_pending_daily_event, resolve_daily_event
 from app.services.day import close_day
 from app.services.day_cycle import DayCycleStateError, start_next_day
+from app.services.progression import buy_progression
 
 
 @pytest.fixture
@@ -50,7 +52,7 @@ def test_next_day_is_rejected_in_the_morning(tmp_path: Path) -> None:
     assert game is not None
     assert game["day"] == 4
     assert game["phase"] == "morning"
-    assert game["cash"] == 19_929
+    assert game["cash"] == 19_943
     assert days is not None and days["n"] == 4
 
 
@@ -61,11 +63,10 @@ def test_next_day_opens_friday_without_automation(evening_db: Path) -> None:
     assert result.day == 5
     assert result.season.factor == 1.10
     assert result.season.label == "Пятница, начало выходных"
-    assert result.start_cash == 24_961
-    assert result.cash_after == 24_961
+    assert result.start_cash == 24_975
+    assert result.cash_after == 24_975
     assert result.reset_promos == 0
     assert result.kept_manual_promos == 1
-    assert result.progression.openings == ()
     assert result.automation.order_enabled is False
     assert result.automation.promo_enabled is False
     assert result.automation.orders_total == 0
@@ -82,10 +83,10 @@ def test_next_day_opens_friday_without_automation(evening_db: Path) -> None:
     assert game is not None
     assert game["day"] == 5
     assert game["phase"] == "morning"
-    assert game["cash"] == 24_961
+    assert game["cash"] == 24_975
     assert day is not None
     assert day["status"] == "open"
-    assert day["start_cash"] == 24_961
+    assert day["start_cash"] == 24_975
     assert day["season_factor"] == 1.10
     assert day["season_label"] == "Пятница, начало выходных"
     assert days is not None and days["n"] == 5
@@ -93,7 +94,7 @@ def test_next_day_opens_friday_without_automation(evening_db: Path) -> None:
     assert event is not None
     assert event["kind"] == "system"
     assert "Пятница, начало выходных" in event["detail"]
-    assert "24 961 ₽" in event["detail"]
+    assert "24 975 ₽" in event["detail"]
     assert "Ручные промо сохранены: 1" in event["detail"]
     assert "выключены" in event["detail"]
 
@@ -219,16 +220,13 @@ def test_enabled_but_idle_automation_is_not_reported_as_worked(
     assert summary is None
 
 
-def test_progression_runs_before_automation(evening_db: Path) -> None:
-    set_evening_cash(evening_db, 35_000)
+def test_next_day_does_not_buy_progression_automatically(evening_db: Path) -> None:
+    set_evening_cash(evening_db, 60_000)
     set_automation(evening_db, order=True, promo=False)
 
     result = start_next_day(evening_db)
 
-    assert result.progression.level_before == 1
-    assert result.progression.level_after == 2
-    assert result.progression.openings[0].title == "Магазин открыт"
-    assert result.automation.rent == 350
+    assert result.automation.rent == 150
     assert result.automation.orders_total > 0
 
     with connection(evening_db) as conn:
@@ -237,21 +235,33 @@ def test_progression_runs_before_automation(evening_db: Path) -> None:
             conn,
             "SELECT COUNT(*) AS n FROM products WHERE is_active = 1",
         )
-        events = fetch_all(
+        titles = [
+            str(event["title"])
+            for event in fetch_all(
+                conn,
+                "SELECT title FROM events WHERE day = 5 ORDER BY id",
+            )
+        ]
+    assert store is not None
+    assert store["kind"] == "stall"
+    assert store["rent_per_day"] == 150
+    assert products is not None and products["n"] == 8
+    assert "Магазин открыт" not in titles
+
+    bought = buy_progression(evening_db, level=2)
+
+    assert bought.level_after == 2
+    assert bought.openings[0].fee == 5_000
+    with connection(evening_db) as conn:
+        store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")
+        products = fetch_one(
             conn,
-            "SELECT title FROM events WHERE day = 5 ORDER BY id",
+            "SELECT COUNT(*) AS n FROM products WHERE is_active = 1",
         )
     assert store is not None
     assert store["kind"] == "shop"
     assert store["rent_per_day"] == 350
     assert products is not None and products["n"] == 12
-    titles = [str(event["title"]) for event in events]
-    progress_index = titles.index("Магазин открыт")
-    first_order = next(
-        index for index, title in enumerate(titles) if title.startswith("Автозаказ:")
-    )
-    assert progress_index < first_order
-    assert any(title.startswith("Автозаказ: Сыр") for title in titles)
 
 
 def test_cash_mismatch_rolls_back_the_new_day(evening_db: Path) -> None:
@@ -316,10 +326,13 @@ def test_automation_failure_rolls_back_the_opened_morning(
 def test_two_mornings_in_a_row_follow_the_calendar(evening_db: Path) -> None:
     first = start_next_day(evening_db)
     assert first.day == 5
+    pending = load_pending_daily_event(evening_db)
+    assert pending is not None
+    resolve_daily_event(evening_db, choice=pending.options[0].choice)
 
     closed = close_day(evening_db)
     assert closed.day == 5
-    assert closed.end_cash == 24_961 + closed.revenue - closed.rent
+    assert closed.end_cash == 24_975 + closed.revenue - closed.rent
 
     second = start_next_day(evening_db)
     assert second.previous_day == 5

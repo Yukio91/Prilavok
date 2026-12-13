@@ -9,6 +9,7 @@ from pathlib import Path
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS
 from app.domain.progression import (
+    LEVEL_RULES,
     POINT_LEVEL,
     POINT_RENT,
     POINT_STORE_NAME,
@@ -18,9 +19,9 @@ from app.domain.progression import (
     SHOP_STORE_NAME,
     SHOP_TRAFFIC,
     ProductTemplate,
-    plan_progression,
 )
-from app.formatting import format_ru_number
+from app.formatting import format_money, format_ru_number
+from app.services.goal import evaluate_goal_locked
 
 
 class ProgressionError(RuntimeError):
@@ -29,6 +30,10 @@ class ProgressionError(RuntimeError):
 
 class ProgressionStateError(ProgressionError):
     """The database is not in a state where progression can run."""
+
+
+class ProgressionInputError(ProgressionError):
+    """The requested paid level is not available yet."""
 
 
 @dataclass(frozen=True)
@@ -41,6 +46,8 @@ class ProgressionOpening:
     store_id: int
     store_name: str
     products: tuple[str, ...]
+    fee: int = 0
+    cash_after: int = 0
 
 
 @dataclass(frozen=True)
@@ -67,42 +74,62 @@ class ProgressionResult:
         )
 
 
-def advance_progression(db_path: str | Path | None = None) -> ProgressionResult:
-    """Unlock every store level whose day and cash requirements are met.
+def buy_progression(
+    db_path: str | Path | None = None,
+    *,
+    level: int,
+) -> ProgressionResult:
+    """Buy the next store level with a cash investment in one transaction.
 
-    The whole chain runs under ``BEGIN IMMEDIATE`` in a single transaction.
-    New products get neutral weights so the model can learn their real demand
-    from sales, and their shelves start empty until the player buys stock.
+    The player must explicitly choose the upgrade or opening. The fee is
+    stored in ``store_investments`` and deducted from business cash before
+    the new traffic and rent apply.
     """
     path = resolve_db_path(db_path)
 
     with connection(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
-        return advance_progression_locked(conn)
+        return buy_progression_locked(conn, level=level)
 
 
-def advance_progression_locked(conn: sqlite3.Connection) -> ProgressionResult:
-    """Unlock levels inside an existing immediate transaction."""
+def buy_progression_locked(
+    conn: sqlite3.Connection,
+    *,
+    level: int,
+) -> ProgressionResult:
+    """Buy one level inside an existing immediate transaction."""
+    if isinstance(level, bool) or level not in (SHOP_LEVEL, POINT_LEVEL):
+        raise ProgressionInputError("Можно открыть только магазин или вторую точку.")
+
     game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
     if game is None:
         raise ProgressionStateError("game row is missing")
+    if str(game["outcome"]) != "active":
+        raise ProgressionStateError(
+            "Партия завершена. Начните новую партию, чтобы развивать бизнес."
+        )
+    if str(game["phase"]) != "morning":
+        raise ProgressionStateError(
+            "Развитие бизнеса доступно только утром, до расчёта дня."
+        )
 
     day = int(game["day"])
-    level = int(game["level"])
+    current_level = int(game["level"])
     cash = int(game["cash"])
-    try:
-        plan = plan_progression(level=level, day=day, cash=cash)
-    except ValueError as exc:
-        raise ProgressionStateError(str(exc)) from exc
+    if level != current_level + 1:
+        raise ProgressionInputError(
+            "Сначала откройте предыдущий уровень развития."
+            if level > current_level + 1
+            else "Этот уровень уже открыт."
+        )
 
-    if not plan.steps:
-        return ProgressionResult(
-            day=day,
-            level_before=level,
-            level_after=level,
-            cash_before=cash,
-            cash_after=cash,
-            openings=(),
+    rule = LEVEL_RULES[current_level]
+    fee = int(rule.fee)
+    if day < rule.min_day or cash < rule.min_cash or cash - fee < 0:
+        raise ProgressionInputError(
+            f"Для уровня {level} нужен день не раньше {rule.min_day} и касса "
+            f"не меньше {format_money(rule.min_cash)} ₽. Взнос развития — "
+            f"{format_money(fee)} ₽."
         )
 
     stores = fetch_all(
@@ -113,64 +140,74 @@ def advance_progression_locked(conn: sqlite3.Connection) -> ProgressionResult:
         raise ProgressionStateError("no active stores")
     shop = stores[0]
     shop_id = int(shop["id"])
+    step_products = rule.products
 
-    openings: list[ProgressionOpening] = []
-    current_level = level
-    for step in plan.steps:
-        if step.level == SHOP_LEVEL:
-            _upgrade_shop(conn, shop_id)
-            _unlock_products(conn, step.products, day)
-            _add_listings(conn, shop_id, step.products)
-            opening = ProgressionOpening(
-                level=step.level,
-                title="Магазин открыт",
-                detail=_shop_detail(shop, step.products),
-                store_id=shop_id,
-                store_name=SHOP_STORE_NAME,
-                products=tuple(product.name for product in step.products),
-            )
-        elif step.level == POINT_LEVEL:
-            point_id = _open_point(conn, day)
-            _unlock_products(conn, step.products, day)
-            _add_listings(conn, shop_id, step.products)
-            _add_point_listings(conn, point_id=point_id, shop_id=shop_id)
-            point_name = _store_name(conn, point_id)
-            opening = ProgressionOpening(
-                level=step.level,
-                title="Вторая точка открыта",
-                detail=_point_detail(point_name, step.products),
-                store_id=point_id,
-                store_name=point_name,
-                products=tuple(product.name for product in step.products),
-            )
-        else:
-            raise ProgressionStateError(
-                f"unsupported progression level {step.level}"
-            )
+    if level == SHOP_LEVEL:
+        _upgrade_shop(conn, shop_id)
+        _unlock_products(conn, step_products, day)
+        _add_listings(conn, shop_id, step_products)
+        investment_store_id = shop_id
+        opening = ProgressionOpening(
+            level=level,
+            title="Магазин открыт",
+            detail=_shop_detail(shop, step_products, fee),
+            store_id=shop_id,
+            store_name=SHOP_STORE_NAME,
+            products=tuple(product.name for product in step_products),
+            fee=fee,
+            cash_after=cash - fee,
+        )
+    else:
+        point_id = _open_point(conn, day)
+        _unlock_products(conn, step_products, day)
+        _add_listings(conn, shop_id, step_products)
+        _add_point_listings(conn, point_id=point_id, shop_id=shop_id)
+        point_name = _store_name(conn, point_id)
+        investment_store_id = point_id
+        opening = ProgressionOpening(
+            level=level,
+            title="Вторая точка открыта",
+            detail=_point_detail(point_name, step_products, fee),
+            store_id=point_id,
+            store_name=point_name,
+            products=tuple(product.name for product in step_products),
+            fee=fee,
+            cash_after=cash - fee,
+        )
 
-        _insert_event(
-            conn,
-            day=day,
-            kind="progress",
-            title=opening.title,
-            detail=opening.detail,
-            store_id=opening.store_id,
-        )
-        conn.execute(
-            "UPDATE game SET level = ?, updated_at = datetime('now') "
-            "WHERE id = 1",
-            (step.level,),
-        )
-        current_level = step.level
-        openings.append(opening)
+    conn.execute(
+        """
+        INSERT INTO store_investments (day, store_id, level, amount)
+        VALUES (?, ?, ?, ?)
+        """,
+        (day, investment_store_id, level, fee),
+    )
+    _insert_event(
+        conn,
+        day=day,
+        kind="progress",
+        title=opening.title,
+        detail=opening.detail,
+        store_id=opening.store_id,
+        amount=-fee,
+    )
+    conn.execute(
+        """
+        UPDATE game
+        SET level = ?, cash = ?, updated_at = datetime('now')
+        WHERE id = 1
+        """,
+        (level, cash - fee),
+    )
+    evaluate_goal_locked(conn)
 
     return ProgressionResult(
         day=day,
-        level_before=level,
-        level_after=current_level,
+        level_before=current_level,
+        level_after=level,
         cash_before=cash,
-        cash_after=cash,
-        openings=tuple(openings),
+        cash_after=cash - fee,
+        openings=(opening,),
     )
 
 
@@ -320,21 +357,31 @@ def _product_names(products: tuple[ProductTemplate, ...]) -> str:
     return ", ".join(product.name for product in products)
 
 
-def _shop_detail(store: sqlite3.Row, products: tuple[ProductTemplate, ...]) -> str:
+def _shop_detail(
+    store: sqlite3.Row,
+    products: tuple[ProductTemplate, ...],
+    fee: int,
+) -> str:
     return (
         f"«{store['name']}» вырос до магазина: трафик "
         f"{format_ru_number(float(store['traffic']))} → "
         f"{format_ru_number(SHOP_TRAFFIC)}, аренда "
         f"{int(store['rent_per_day'])} → {SHOP_RENT} ₽/день. "
+        f"Взнос на развитие {format_money(fee)} ₽ списан с кассы. "
         f"Новый ассортимент (+{len(products)}): {_product_names(products)}. "
         f"Закупите новинки перед открытием."
     )
 
 
-def _point_detail(store_name: str, products: tuple[ProductTemplate, ...]) -> str:
+def _point_detail(
+    store_name: str,
+    products: tuple[ProductTemplate, ...],
+    fee: int,
+) -> str:
     return (
         f"Открыта «{store_name}»: трафик {format_ru_number(POINT_TRAFFIC)}, "
         f"аренда {POINT_RENT} ₽/день. "
+        f"Взнос на развитие {format_money(fee)} ₽ списан с кассы. "
         f"Новый ассортимент (+{len(products)}): {_product_names(products)}. "
         f"Закупите новинки перед открытием."
     )
@@ -348,9 +395,10 @@ def _insert_event(
     title: str,
     detail: str,
     store_id: int | None = None,
+    amount: int | None = None,
 ) -> None:
     conn.execute(
-        "INSERT INTO events (day, store_id, kind, title, detail) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (day, store_id, kind, title, detail),
+        "INSERT INTO events (day, store_id, kind, title, detail, amount) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (day, store_id, kind, title, detail, amount),
     )

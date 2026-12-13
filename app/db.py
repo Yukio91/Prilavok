@@ -60,8 +60,35 @@ def init_db(db_path: str | Path | None = None) -> Path:
 
     with connection(path) as conn:
         execute_script(conn, schema)
+        _apply_migrations(conn)
 
     return path
+
+
+def _apply_migrations(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after the first schema version."""
+    columns = {
+        str(row["name"])
+        for row in conn.execute("PRAGMA table_info(game)").fetchall()
+    }
+    additions = {
+        "goal_day": "INTEGER NOT NULL DEFAULT 26 CHECK (goal_day >= 1)",
+        "goal_cash": "INTEGER NOT NULL DEFAULT 100000 CHECK (goal_cash >= 0)",
+        "outcome": (
+            "TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (outcome IN ('active', 'won', 'lost'))"
+        ),
+        "outcome_day": "INTEGER CHECK (outcome_day IS NULL OR outcome_day >= 1)",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE game ADD COLUMN {name} {definition}")
+    conn.execute(
+        """
+        INSERT INTO meta (key, value) VALUES ('schema_version', '2')
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """
+    )
 
 
 def execute_script(conn: sqlite3.Connection, script: str) -> None:

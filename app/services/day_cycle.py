@@ -14,11 +14,7 @@ from app.services.automation import (
     AutomationResult,
     run_automation_locked,
 )
-from app.services.progression import (
-    ProgressionError,
-    ProgressionResult,
-    advance_progression_locked,
-)
+from app.services.daily_events import create_pending_locked
 
 
 class DayCycleError(RuntimeError):
@@ -39,7 +35,6 @@ class NextDayResult:
     start_cash: int
     reset_promos: int
     kept_manual_promos: int
-    progression: ProgressionResult
     automation: AutomationResult
     cash_after: int
 
@@ -62,6 +57,10 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
         previous_day = int(game["day"])
         if str(game["phase"]) != "evening":
             raise DayCycleStateError("day is still open")
+        if str(game["outcome"]) != "active":
+            raise DayCycleStateError(
+                "Партия завершена. Начните новую партию вместо следующего дня."
+            )
 
         current = fetch_one(conn, "SELECT * FROM days WHERE day = ?", (previous_day,))
         if current is None:
@@ -121,10 +120,6 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
         )
 
         try:
-            progression = advance_progression_locked(conn)
-        except ProgressionError as exc:
-            raise DayCycleStateError(f"progression failed: {exc}") from exc
-        try:
             automation = run_automation_locked(conn)
         except AutomationError as exc:
             raise DayCycleStateError(f"automation failed: {exc}") from exc
@@ -140,6 +135,7 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
                 ),
                 amount=-automation.orders_total if automation.orders_total else None,
             )
+        create_pending_locked(conn, next_day)
         final_cash = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
         if final_cash is None:
             raise DayCycleStateError("game row disappeared")
@@ -151,7 +147,6 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
         start_cash=start_cash,
         reset_promos=reset_promos,
         kept_manual_promos=kept_manual_promos,
-        progression=progression,
         automation=automation,
         cash_after=int(final_cash["cash"]),
     )

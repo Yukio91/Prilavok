@@ -15,7 +15,7 @@ from app.services.dashboard import (
     load_dashboard,
 )
 from app.services.day import close_day
-from app.services.progression import advance_progression
+from app.services.progression import buy_progression
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_demo_dashboard_matches_the_morning_state(demo_db: Path) -> None:
         day=4,
         phase="morning",
         phase_label="Утро",
-        cash=19_929,
+        cash=19_943,
         level=1,
         level_label="Ларёк",
         store_names=("Ларёк на Садовой",),
@@ -87,7 +87,7 @@ def test_demo_dashboard_matches_the_morning_state(demo_db: Path) -> None:
     assert totals.risk_revenue == 743
     assert totals.rent == 150
     assert totals.expected_net == 1_821
-    assert totals.cash_after_day == 24_961
+    assert totals.cash_after_day == 24_975
     assert totals.margin_percent == 38
 
     assert len(view.products) == 8
@@ -134,10 +134,10 @@ def test_progress_shows_both_requirements(demo_db: Path) -> None:
     assert progress.day_met is True
     assert progress.cash_met is False
     assert progress.days_left == 0
-    assert progress.cash_left == 10_071
+    assert progress.cash_left == 10_057
     assert progress.day_percent == 100
     assert progress.cash_percent == 66
-    assert progress.perk == "Трафик 1,6 · аренда 350 ₽/день · +4 SKU"
+    assert progress.perk == "Трафик 1,6 · аренда 350 ₽/день · взнос 5 000 ₽ · +4 SKU"
     assert [step.state for step in progress.levels] == [
         "current",
         "locked",
@@ -151,7 +151,7 @@ def test_events_and_yesterday_report(demo_db: Path) -> None:
     assert len(view.events) == 6
     assert view.events[0].title == "День 4 открыт"
     assert view.events[0].day == 4
-    assert [event.day for event in view.events] == [4, 4, 3, 3, 3, 3]
+    assert [event.day for event in view.events] == [4, 4, 3, 3, 3, 2]
 
     assert view.yesterday is not None
     assert view.yesterday_title == "Вчера"
@@ -187,7 +187,7 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert response.status_code == 200
     text = response.text
     assert "Ларёк на Садовой" in text
-    assert "19 929 ₽" in text
+    assert "19 943 ₽" in text
     assert "3 301 ₽ по закупке" in text
     assert "5 182 ₽" in text
     assert "1 971 ₽" in text
@@ -213,7 +213,7 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert "Один ларёк на улице" in text
     assert "world-scene" in text
     assert "world-art" in text
-    assert "ещё 10 071 ₽" in text
+    assert "ещё 10 057 ₽" in text
     assert "Управление" in text
     assert 'href="/manage"' in text
     assert 'href="/report"' in text
@@ -227,7 +227,7 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
 def test_shop_upgrade_refreshes_the_dashboard(demo_db: Path) -> None:
     set_morning(demo_db, day=4, cash=30_000)
 
-    advance_progression(demo_db)
+    buy_progression(demo_db, level=2)
     view = load_dashboard(demo_db)
 
     assert view.shell.level == 2
@@ -239,7 +239,7 @@ def test_shop_upgrade_refreshes_the_dashboard(demo_db: Path) -> None:
     assert view.totals.expected_revenue == 5_332
     assert view.totals.expected_gross == 2_031
     assert view.totals.expected_net == 1_681
-    assert view.totals.cash_after_day == 34_982
+    assert view.totals.cash_after_day == 29_982
     assert view.totals.low_stock_count == 11
     assert view.totals.out_of_stock_count == 5
     assert view.progress.target_title == "Вторая точка"
@@ -260,8 +260,10 @@ def test_shop_upgrade_refreshes_the_dashboard(demo_db: Path) -> None:
 def test_second_point_dashboard_aggregates_stores(demo_db: Path) -> None:
     set_morning(demo_db, day=7, cash=100_000)
 
-    result = advance_progression(demo_db)
-    assert [opening.level for opening in result.openings] == [2, 3]
+    shop_result = buy_progression(demo_db, level=2)
+    point_result = buy_progression(demo_db, level=3)
+    assert [opening.level for opening in shop_result.openings] == [2]
+    assert [opening.level for opening in point_result.openings] == [3]
 
     view = load_dashboard(demo_db)
 
@@ -294,7 +296,7 @@ def test_second_point_dashboard_aggregates_stores(demo_db: Path) -> None:
     assert view.totals.expected_revenue == 5_332
     assert view.totals.expected_gross == 2_031
     assert view.totals.expected_net == 1_431
-    assert view.totals.cash_after_day == 104_732
+    assert view.totals.cash_after_day == 84_732
     assert view.totals.low_stock_count == 16
     assert view.totals.out_of_stock_count == 9
     assert view.totals.promo_count == 1

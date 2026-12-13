@@ -110,7 +110,7 @@ def load_automation_settings(
         rent=rent,
         budget=max(0, shell.cash - rent),
         next_day=shell.day + 1,
-        can_edit=shell.phase == "morning",
+        can_edit=shell.phase == "morning" and shell.outcome == "active",
         runs=runs,
         runs_total=runs_total,
     )
@@ -138,6 +138,10 @@ def save_automation_settings(
             raise AutomationSettingsStateError(
                 "Настройки можно менять только утром. "
                 "Вернитесь на дашборд или откройте новый день."
+            )
+        if str(game["outcome"]) != "active":
+            raise AutomationSettingsStateError(
+                "Партия завершена. Начните новую партию, чтобы менять правила."
             )
 
         target_days = _parse_days(
@@ -242,6 +246,10 @@ def _load_shell(conn: sqlite3.Connection) -> tuple[LayoutState, int]:
         level_label=LEVEL_LABELS[int(game["level"])],
         store_names=tuple(str(store["name"]) for store in stores),
         season_label=str(day_row["season_label"]),
+        outcome=str(game["outcome"]),
+        outcome_day=game["outcome_day"],
+        goal_day=int(game["goal_day"]),
+        goal_cash=int(game["goal_cash"]),
     )
     return shell, rent
 

@@ -124,6 +124,10 @@ def withdraw(
             raise OwnerStateError(
                 "Забрать деньги можно только утром, до закрытия дня."
             )
+        if str(game["outcome"]) != "active":
+            raise OwnerStateError(
+                "Партия завершена. Начните новую партию, чтобы продолжать игру."
+            )
 
         day_row = fetch_one(conn, "SELECT * FROM days WHERE day = ?", (day,))
         if day_row is None or str(day_row["status"]) != "open":
