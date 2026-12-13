@@ -10,6 +10,7 @@ from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.calendar import Season, season_for_day
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
 from app.services.day import DayReport, get_day_report
+from app.services.owner import total_withdrawn
 
 
 class ReportError(RuntimeError):
@@ -45,6 +46,7 @@ class ReportView:
     shell: LayoutState
     report: DayReport | None
     lines: tuple[ReportLineView, ...]
+    owner_total: int
     can_start_next: bool
     next_day: int | None
     next_season: Season | None
@@ -87,6 +89,11 @@ def load_report(
         raise ReportStateError(f"day {day} was not found")
     if report is not None and report.status != "closed":
         raise ReportStateError(f"day {report.day} is not closed")
+
+    owner_total = 0
+    if report is not None:
+        with connection(path) as conn:
+            owner_total = total_withdrawn(conn, until_day=report.day)
 
     lines = tuple(
         ReportLineView(
@@ -137,6 +144,7 @@ def load_report(
         shell=shell,
         report=report,
         lines=lines,
+        owner_total=owner_total,
         can_start_next=can_start_next,
         next_day=report.day + 1 if can_start_next and report else None,
         next_season=next_season,

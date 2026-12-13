@@ -68,6 +68,30 @@
 </section>
 {% endif %}
 
+{% if owner_action %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Деньги владельца</span>
+    <strong>Забрано {{ owner_action.amount|money }} ₽</strong>
+    <p>
+      Касса бизнеса {{ owner_action.cash_before|money }} →
+      {{ owner_action.cash_after|money }} ₽. Всего владельцем забрано
+      {{ owner_action.total_withdrawn|money }} ₽ — эти деньги хранятся отдельно.
+    </p>
+  </div>
+</section>
+{% endif %}
+
+{% if owner_error %}
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Деньги владельца</span>
+    <strong>{{ owner_error }}</strong>
+    <p>Касса бизнеса не изменилась. Укажите сумму в пределах доступной.</p>
+  </div>
+</section>
+{% endif %}
+
 {% if error %}
 <section class="action-banner is-error" role="alert">
   <div class="action-banner-main">
@@ -321,6 +345,57 @@
         {% endfor %}
       </div>
       <footer class="panel-foot">Аренда суммарно — {{ view.totals.rent|money }} ₽/день.</footer>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Владелец</span>
+          <h2>Деньги владельца</h2>
+        </div>
+        <span class="badge badge-neutral">всего {{ view.owner.total_withdrawn|money }} ₽</span>
+      </header>
+
+      <div class="panel-body">
+        <div class="mini-grid">
+          <div class="mini-stat">
+            <span>Забрано сегодня</span>
+            <strong>{{ view.owner.withdrawn_today|money }} ₽</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Доступно сверх аренды</span>
+            <strong>{{ view.owner.available|money }} ₽</strong>
+          </div>
+        </div>
+        <p class="hint">
+          Забранные деньги хранятся отдельно от кассы бизнеса. На аренду
+          остаётся не меньше {{ view.owner.rent|money }} ₽/день.
+        </p>
+        {% if view.owner.can_withdraw %}
+        <form class="owner-form" method="post" action="/owner/withdraw">
+          <label for="owner-amount">Сумма забора, ₽</label>
+          <div class="owner-form-row">
+            <input
+              class="field owner-input"
+              id="owner-amount"
+              name="amount"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="{{ view.owner.available }}"
+              step="1"
+              value="{{ view.owner.available }}"
+              required
+            >
+            <button class="btn" type="submit">Забрать</button>
+          </div>
+        </form>
+        {% elif view.open_day %}
+        <p class="empty-note">Свободных денег сверх аренды пока нет.</p>
+        {% else %}
+        <p class="empty-note">Забрать деньги можно только утром, до закрытия дня.</p>
+        {% endif %}
+      </div>
     </section>
 
     <section class="panel">

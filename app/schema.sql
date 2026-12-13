@@ -111,6 +111,15 @@ CREATE TABLE IF NOT EXISTS sales (
     UNIQUE (day, store_id, product_id)
 );
 
+CREATE TABLE IF NOT EXISTS owner_withdrawals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day INTEGER NOT NULL REFERENCES days(day),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    cash_before INTEGER NOT NULL CHECK (cash_before >= 0),
+    cash_after INTEGER NOT NULL CHECK (cash_after >= 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS weights (
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     factor TEXT NOT NULL CHECK (factor IN ('price', 'season', 'promo', 'availability')),
@@ -140,6 +149,7 @@ CREATE INDEX IF NOT EXISTS idx_sales_product ON sales(product_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_day ON purchases(day);
 CREATE INDEX IF NOT EXISTS idx_purchases_store ON purchases(store_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_product ON purchases(product_id);
+CREATE INDEX IF NOT EXISTS idx_owner_withdrawals_day ON owner_withdrawals(day);
 CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_id);
 CREATE INDEX IF NOT EXISTS idx_events_day ON events(day DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind);

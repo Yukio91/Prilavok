@@ -152,6 +152,12 @@
                   {% if view.report.purchases_cost > 0 %}−{{ view.report.purchases_cost|money }} ₽{% else %}0 ₽{% endif %}
                 </dd>
               </div>
+              <div class="is-minus">
+                <dt>Забрано владельцем</dt>
+                <dd>
+                  {% if view.report.withdrawn > 0 %}−{{ view.report.withdrawn|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
               <div class="is-plus">
                 <dt>Выручка от продаж</dt>
                 <dd>
@@ -170,6 +176,7 @@
               </div>
             </dl>
             <p class="hint">
+              Касса в конце = старт − закупки − забрано + выручка − аренда.
               Закупки списаны с кассы в момент покупки, поэтому в прибыли
               повторно не вычитаются.
             </p>
@@ -194,7 +201,9 @@
               </div>
               <div class="is-minus">
                 <dt>Аренда</dt>
-                <dd>−{{ view.report.rent|money }} ₽</dd>
+                <dd>
+                  {% if view.report.rent > 0 %}−{{ view.report.rent|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
               </div>
               <div class="is-total">
                 <dt>Чистая прибыль</dt>
@@ -205,6 +214,7 @@
             </dl>
             <p class="hint">
               Валовая = выручка − себестоимость. Чистая = валовая − аренда.
+              Забранное владельцем — распределение прибыли, а не расход дня.
               Остаток на полках — это запас, а не расход дня.
             </p>
           </div>
@@ -327,6 +337,14 @@
           <div>
             <dt>Закупки дня</dt>
             <dd>{{ view.report.purchases_cost|money }} ₽</dd>
+          </div>
+          <div>
+            <dt>Забрано за день</dt>
+            <dd>{{ view.report.withdrawn|money }} ₽</dd>
+          </div>
+          <div>
+            <dt>Владельцу всего</dt>
+            <dd>{{ view.owner_total|money }} ₽</dd>
           </div>
           <div>
             <dt>Аренда</dt>

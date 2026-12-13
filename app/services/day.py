@@ -11,6 +11,7 @@ from app.domain.adaptation import format_reason, format_title
 from app.domain.demand import FACTORS
 from app.domain.simulation import DaySimulation, ListingInput, simulate_day
 from app.domain.truth import true_strengths
+from app.services.owner import withdrawn_for_day
 
 
 class DayError(RuntimeError):
@@ -54,6 +55,7 @@ class DayReport:
     status: str
     start_cash: int
     purchases_cost: int
+    withdrawn: int
     revenue: int
     cogs: int
     rent: int
@@ -96,14 +98,15 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         )
 
         purchases_cost = _purchases_cost(conn, day)
+        withdrawn = withdrawn_for_day(conn, day)
         rent = sum(int(store["rent_per_day"]) for store in stores)
         start_cash = int(day_row["start_cash"])
         game_cash = int(game["cash"])
-        expected_cash = start_cash - purchases_cost
+        expected_cash = start_cash - purchases_cost - withdrawn
         if game_cash != expected_cash:
             raise DayStateError(
                 f"cash mismatch before day {day}: game has {game_cash}, "
-                f"start cash minus purchases is {expected_cash}"
+                f"start cash minus purchases and withdrawals is {expected_cash}"
             )
 
         end_cash = game_cash + simulation.totals.revenue - rent
@@ -122,6 +125,7 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
             day_row,
             simulation,
             purchases_cost=purchases_cost,
+            withdrawn=withdrawn,
             rent=rent,
             end_cash=end_cash,
         )
@@ -189,6 +193,7 @@ def get_day_report(
             status=str(day_row["status"]),
             start_cash=int(day_row["start_cash"]),
             purchases_cost=int(day_row["purchases_cost"]),
+            withdrawn=withdrawn_for_day(conn, day),
             revenue=int(day_row["revenue"]),
             cogs=int(day_row["cogs"]),
             rent=int(day_row["rent"]),
@@ -523,6 +528,7 @@ def _build_report(
     simulation: DaySimulation,
     *,
     purchases_cost: int,
+    withdrawn: int,
     rent: int,
     end_cash: int,
 ) -> DayReport:
@@ -534,6 +540,7 @@ def _build_report(
         status="closed",
         start_cash=int(day_row["start_cash"]),
         purchases_cost=purchases_cost,
+        withdrawn=withdrawn,
         revenue=totals.revenue,
         cogs=totals.cogs,
         rent=rent,

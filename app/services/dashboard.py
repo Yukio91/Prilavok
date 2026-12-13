@@ -17,6 +17,7 @@ from app.domain.progression import (
     SHOP_RENT,
     SHOP_TRAFFIC,
 )
+from app.services.owner import OwnerView, load_owner_view
 
 PHASE_LABELS = {"morning": "Утро", "evening": "Вечер"}
 LEVEL_LABELS = {1: "Ларёк", 2: "Магазин", 3: "Сеть"}
@@ -31,6 +32,7 @@ EVENT_KIND_LABELS = {
     "price": "Цена",
     "system": "Система",
     "weight": "Модель",
+    "owner": "Владелец",
 }
 
 
@@ -192,6 +194,7 @@ class DashboardView:
     products: tuple[ProductView, ...]
     totals: DashboardTotals
     progress: ProgressView
+    owner: OwnerView
     events: tuple[EventView, ...]
     yesterday: YesterdayView | None
     yesterday_title: str
@@ -278,6 +281,14 @@ def load_dashboard(
             day=int(game["day"]),
             phase=str(game["phase"]),
         )
+        rent = sum(int(store["rent_per_day"]) for store in stores)
+        owner = load_owner_view(
+            conn,
+            day=int(game["day"]),
+            cash=int(game["cash"]),
+            rent=rent,
+            phase=str(game["phase"]),
+        )
 
     shell = LayoutState(
         day=int(game["day"]),
@@ -299,6 +310,7 @@ def load_dashboard(
             day=int(game["day"]),
             cash=int(game["cash"]),
         ),
+        owner=owner,
         events=events,
         yesterday=yesterday,
         yesterday_title=yesterday_title,

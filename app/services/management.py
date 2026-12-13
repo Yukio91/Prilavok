@@ -21,6 +21,7 @@ EVENT_KIND_LABELS = {
     "price": "Цена",
     "system": "Система",
     "weight": "Модель",
+    "owner": "Владелец",
 }
 
 

@@ -116,6 +116,7 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
         "events",
         "sales",
         "purchases",
+        "owner_withdrawals",
         "weights",
         "listings",
         "days",
@@ -127,7 +128,8 @@ def _clear_demo(conn: sqlite3.Connection) -> None:
 
     conn.execute(
         "DELETE FROM sqlite_sequence WHERE name IN "
-        "('stores', 'products', 'listings', 'purchases', 'sales', 'events')"
+        "('stores', 'products', 'listings', 'purchases', 'sales', 'events', "
+        "'owner_withdrawals')"
     )
     conn.execute("DELETE FROM meta WHERE key IN ('demo_seed', 'demo_seed_version')")
 

@@ -712,6 +712,11 @@ a.nav-link:hover {
   background: #f0e2f2;
 }
 
+.kind-owner {
+  color: #6b4a0e;
+  background: #f3e2b8;
+}
+
 .event-detail {
   display: -webkit-box;
   overflow: hidden;
@@ -965,6 +970,38 @@ a.nav-link:hover {
 .mini-stat strong {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+.owner-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.owner-form label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.owner-form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.owner-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.owner-form .btn {
+  flex: none;
 }
 
 .page-footer {
