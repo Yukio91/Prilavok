@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал операций · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Журнал операций</h1>
+    <p class="lead">
+      Каждое действие оставляет запись: тип, точка, товар, сумма и объяснение.
+      Ищите операции по тексту и фильтрам, а таблица сверки ниже проверяет
+      итоги закрытых дней по строкам закупок, продаж и заборов владельца.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.period_label }}</span>
+      <span class="badge badge-neutral">записей: {{ view.total }}</span>
+      {% if view.days %}
+      <span class="badge badge-neutral">дней в сверке: {{ view.days|length }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Записей по фильтру</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.total }}</strong>
+    <span class="head-note">
+      {% if view.filters.is_active %}
+      подходит под поиск и фильтры
+      {% else %}
+      вся история операций
+      {% endif %}
+    </span>
+    <div class="head-card-foot">
+      <span>Страница {{ view.page }} из {{ view.pages }}</span>
+      <span>по {{ view.page_size }} на странице</span>
+    </div>
+  </aside>
+</section>
+
+{% if view.days and not view.totals.matches %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Сверка не сошлась</span>
+  <strong>Итоги периода расходятся с записями.</strong>
+  <p>
+    Проверьте дни с отметкой «расхождение» в таблице ниже: показаны разница
+    кассы и поля отчёта, которые не совпали со строками операций.
+  </p>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Итоги периода">
+  <article class="kpi-card">
+    <span class="kpi-label">Выручка по дням</span>
+    <strong class="kpi-value">{{ view.totals.revenue|money }} ₽</strong>
+    <span class="kpi-note">Закрытых дней: {{ view.totals.days }} · по строкам продаж</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Закупки</span>
+    <strong class="kpi-value">{{ view.totals.purchases|money }} ₽</strong>
+    <span class="kpi-note">Списано с кассы по строкам закупок</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Забрано владельцем</span>
+    <strong class="kpi-value">{{ view.totals.withdrawn|money }} ₽</strong>
+    <span class="kpi-note">Отдельно от кассы бизнеса</span>
+  </article>
+
+  <article class="kpi-card {% if view.days and not view.totals.matches %}is-alert{% elif view.days %}is-good{% endif %}">
+    <span class="kpi-label">Чистая прибыль</span>
+    <strong class="kpi-value">{{ view.totals.net_profit|signed_money }} ₽</strong>
+    <span class="kpi-note">
+      {% if view.days and not view.totals.matches %}
+      Сверка нашла расхождения
+      {% else %}
+      Валовая прибыль минус аренда
+      {% endif %}
+    </span>
+  </article>
+</section>
+
+<section class="panel journal-filter-panel">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Поиск и фильтры</span>
+      <h2>Найти операцию</h2>
+      <p class="panel-sub">
+        Сверка ниже считается по закрытым дням выбранного периода и не зависит
+        от фильтров точки, товара и типа.
+      </p>
+    </div>
+    {% if view.filters.is_active %}
+    <a class="panel-link" href="/journal">Сбросить всё</a>
+    {% endif %}
+  </header>
+
+  <form class="journal-filters" method="get" action="/journal">
+    <label class="filter-field filter-search">
+      <span>Поиск</span>
+      <input
+        class="field"
+        type="search"
+        name="q"
+        value="{{ view.filters.query }}"
+        maxlength="80"
+        placeholder="товар, точка, текст операции"
+      >
+    </label>
+
+    <label class="filter-field">
+      <span>Тип</span>
+      <select class="field" name="kind">
+        <option value="">все типы</option>
+        {% for option in view.kinds %}
+        <option value="{{ option.value }}"{% if view.filters.kind == option.value %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="filter-field">
+      <span>Точка</span>
+      <select class="field" name="store">
+        <option value="">все точки</option>
+        {% for option in view.stores %}
+        <option value="{{ option.value }}"{% if view.filters.store_id == option.value|int %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="filter-field filter-product">
+      <span>Товар</span>
+      <select class="field" name="product">
+        <option value="">все товары</option>
+        {% for option in view.products %}
+        <option value="{{ option.value }}"{% if view.filters.product_id == option.value|int %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="filter-field filter-day">
+      <span>С дня</span>
+      <input class="field" type="number" name="day_from" min="1" step="1" value="{{ view.filters.day_from or '' }}">
+    </label>
+
+    <label class="filter-field filter-day">
+      <span>По день</span>
+      <input class="field" type="number" name="day_to" min="1" step="1" value="{{ view.filters.day_to or '' }}">
+    </label>
+
+    <div class="filter-actions">
+      <button class="btn-small btn-buy" type="submit">Показать</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel journal-panel">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Операции</span>
+      <h2>Записи журнала</h2>
+      <p class="panel-sub">Новые операции сверху · сумма события справочная</p>
+    </div>
+    <span class="badge badge-neutral">{{ view.total }}</span>
+  </header>
+
+  {% if view.entries %}
+  <div class="table-wrap">
+    <table class="assortment journal-table">
+      <colgroup>
+        <col style="width: 44px">
+        <col style="width: 92px">
+        <col>
+        <col style="width: 118px">
+        <col style="width: 126px">
+        <col style="width: 84px">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>День</th>
+          <th>Тип</th>
+          <th>Событие</th>
+          <th>Точка</th>
+          <th>Товар</th>
+          <th class="num">Сумма</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in view.entries %}
+        <tr>
+          <td><strong>{{ entry.day }}</strong></td>
+          <td>
+            <span class="event-kind kind-{{ entry.kind }}">{{ entry.kind_label }}</span>
+          </td>
+          <td>
+            <span class="journal-event">
+              <strong>{{ entry.title }}</strong>
+              <small>{{ entry.detail }}</small>
+            </span>
+          </td>
+          <td>{{ entry.store_name or '—' }}</td>
+          <td>
+            {% if entry.product_name %}
+            {{ entry.product_name }}
+            <small class="cell-note">{{ entry.sku }}</small>
+            {% else %}
+            <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="num">
+            {% if entry.amount is none %}
+            <span class="muted">—</span>
+            {% elif entry.amount < 0 %}
+            <span class="negative">{{ entry.amount|signed_money }} ₽</span>
+            {% elif entry.amount > 0 %}
+            <span class="positive">{{ entry.amount|signed_money }} ₽</span>
+            {% else %}
+            <span class="muted">{{ entry.amount|signed_money }} ₽</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="panel-body empty-state">
+    <strong>Ничего не найдено.</strong>
+    <p>
+      Попробуйте другой запрос или сбросьте фильтры — в журнале остаются все
+      действия игрока и автоматизации.
+    </p>
+    {% if view.filters.is_active %}
+    <p><a class="panel-link" href="/journal">Сбросить фильтры</a></p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <footer class="panel-foot journal-pager">
+    <span>
+      Найдено: {{ view.total }}
+      {% if view.total > 0 %}
+      · показано {{ view.entries|length }} · страница {{ view.page }} из {{ view.pages }}
+      {% endif %}
+    </span>
+    <span class="journal-pager-links">
+      {% if view.prev_url %}
+      <a class="btn-small btn-reset" href="{{ view.prev_url }}">← Новее</a>
+      {% endif %}
+      {% if view.next_url %}
+      <a class="btn-small btn-reset" href="{{ view.next_url }}">Старее →</a>
+      {% endif %}
+    </span>
+  </footer>
+</section>
+
+<section class="panel journal-reconcile">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Сверка</span>
+      <h2>Итоги и записи</h2>
+      <p class="panel-sub">
+        Период: {{ view.period_label }}. Касса каждого закрытого дня сверяется
+        с закупками, продажами и заборами владельца.
+      </p>
+    </div>
+    {% if view.days %}
+    <span class="badge {% if view.totals.matches %}badge-green{% else %}badge-alert{% endif %}">
+      {% if view.totals.matches %}✓ сходится{% else %}✗ расхождение{% endif %}
+    </span>
+    {% endif %}
+  </header>
+
+  {% if view.days %}
+  <div class="table-wrap">
+    <table class="assortment journal-reconcile-table">
+      <colgroup>
+        <col style="width: 42px">
+        <col style="width: 74px">
+        <col style="width: 78px">
+        <col style="width: 72px">
+        <col style="width: 76px">
+        <col style="width: 56px">
+        <col style="width: 78px">
+        <col style="width: 70px">
+        <col style="width: 100px">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>День</th>
+          <th class="num">Старт</th>
+          <th class="num">Закупки</th>
+          <th class="num">Забрано</th>
+          <th class="num">Выручка</th>
+          <th class="num">Аренда</th>
+          <th class="num">Конец</th>
+          <th class="num">Прибыль</th>
+          <th>Сверка</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for day in view.days %}
+        <tr{% if not day.matches %} class="row-out"{% endif %}>
+          <td><a class="day-link" href="/report?day={{ day.day }}"><strong>{{ day.day }}</strong></a></td>
+          <td class="num">{{ day.start_cash|money }} ₽</td>
+          <td class="num">−{{ day.purchases|money }} ₽</td>
+          <td class="num">{% if day.withdrawn %}−{{ day.withdrawn|money }} ₽{% else %}0 ₽{% endif %}</td>
+          <td class="num">+{{ day.revenue|money }} ₽</td>
+          <td class="num">−{{ day.rent|money }} ₽</td>
+          <td class="num"><strong>{{ day.end_cash|money }} ₽</strong></td>
+          <td class="num">{{ day.net_profit|signed_money }} ₽</td>
+          <td>
+            {% if day.matches %}
+            <span class="reconcile-ok">✓ сходится</span>
+            {% else %}
+            <span class="reconcile-bad">✗ {{ day.difference|signed_money }} ₽</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% if not day.matches %}
+        <tr class="reconcile-issue-row">
+          <td colspan="9">{{ day.issues|join(' · ') }}</td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Итого</td>
+          <td class="num">{{ view.totals.start_cash|money }} ₽</td>
+          <td class="num">−{{ view.totals.purchases|money }} ₽</td>
+          <td class="num">{% if view.totals.withdrawn %}−{{ view.totals.withdrawn|money }} ₽{% else %}0 ₽{% endif %}</td>
+          <td class="num">+{{ view.totals.revenue|money }} ₽</td>
+          <td class="num">−{{ view.totals.rent|money }} ₽</td>
+          <td class="num"><strong>{{ view.totals.end_cash|money }} ₽</strong></td>
+          <td class="num">{{ view.totals.net_profit|signed_money }} ₽</td>
+          <td>
+            {% if view.totals.matches %}
+            <span class="reconcile-ok">✓ сходится</span>
+            {% else %}
+            <span class="reconcile-bad">✗ {{ view.totals.difference|signed_money }} ₽</span>
+            {% endif %}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <footer class="panel-foot">
+    Старт − закупки − забрано + выручка − аренда = конец. Записи:
+    <code>purchases</code>, <code>sales</code>, <code>owner_withdrawals</code>;
+    поля отчёта сверяются с их суммами.
+  </footer>
+  {% else %}
+  <div class="panel-body empty-state">
+    <strong>Закрытых дней в периоде пока нет.</strong>
+    <p>Сверка появится после первого закрытого дня: закройте день и вернитесь в журнал.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -214,7 +214,7 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert 'href="/manage"' in text
     assert 'href="/report"' in text
     assert 'href="/model"' in text
-    assert 'href="/journal"' not in text
+    assert 'href="/journal"' in text
     assert "Каркас запущен" not in text
 
 

@@ -17,6 +17,7 @@ from app.services import management
 from app.services.dashboard import load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
+from app.services.journal import load_journal
 from app.services.management import ActionResult, ManagementError, load_management
 from app.services.model import (
     ModelError,
@@ -283,6 +284,40 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         except ModelError as exc:
             return render_model(request, error=str(exc), status_code=400)
         return render_model(request, action=action)
+
+    @application.get("/journal", response_class=HTMLResponse, tags=["pages"])
+    def journal_page(
+        request: Request,
+        q: str = "",
+        kind: str | None = None,
+        store: int | None = None,
+        product: int | None = None,
+        day_from: int | None = None,
+        day_to: int | None = None,
+        page: int = 1,
+    ) -> HTMLResponse:
+        """Render the filtered operations journal and its reconciliation."""
+        view = load_journal(
+            request.app.state.db_path,
+            query=q,
+            kind=kind,
+            store_id=store,
+            product_id=product,
+            day_from=day_from,
+            day_to=day_to,
+            page=page,
+        )
+        return templates.TemplateResponse(
+            request=request,
+            name="journal.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "journal",
+                "shell": view.shell,
+                "view": view,
+            },
+        )
 
     return application
 

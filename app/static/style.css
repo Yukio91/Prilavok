@@ -246,6 +246,11 @@ a.nav-link:hover {
   background: var(--green-soft);
 }
 
+.badge-alert {
+  color: #fffdf8;
+  background: var(--red);
+}
+
 .page-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
@@ -1569,6 +1574,129 @@ a.nav-link:hover {
   font-size: 12px;
 }
 
+.journal-filter-panel {
+  margin-bottom: 18px;
+}
+
+.journal-filters {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.5fr) repeat(3, minmax(125px, 1fr)) repeat(2, 96px) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 0 20px 18px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.filter-field > span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.filter-field .field {
+  width: 100%;
+}
+
+.filter-actions {
+  display: flex;
+}
+
+.filter-actions .btn-small {
+  height: 32px;
+  padding: 0 14px;
+}
+
+.journal-panel {
+  margin-bottom: 18px;
+}
+
+.journal-table {
+  min-width: 880px;
+  table-layout: fixed;
+}
+
+.journal-event {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 360px;
+}
+
+.journal-event strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.journal-event small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.journal-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.journal-pager-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.journal-reconcile-table {
+  min-width: 900px;
+  table-layout: fixed;
+}
+
+.journal-reconcile-table th,
+.journal-reconcile-table td {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.day-link {
+  color: var(--green);
+  text-decoration: none;
+}
+
+.day-link:hover {
+  text-decoration: underline;
+}
+
+.reconcile-ok {
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.reconcile-bad {
+  color: var(--red);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.reconcile-issue-row td {
+  padding-top: 0;
+  color: var(--red);
+  font-size: 10px;
+  line-height: 1.5;
+  background: #fff7f3;
+}
+
 @media (max-width: 1080px) {
   .dashboard-grid {
     grid-template-columns: 1fr;
@@ -1585,6 +1713,14 @@ a.nav-link:hover {
 
   .factor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .journal-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-actions {
+    grid-column: span 2;
   }
 }
 
@@ -1649,6 +1785,14 @@ a.nav-link:hover {
 
   .factor-grid {
     grid-template-columns: 1fr;
+  }
+
+  .journal-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-actions {
+    grid-column: auto;
   }
 
   .event {
