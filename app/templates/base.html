@@ -48,7 +48,7 @@
         <a class="nav-link{% if active_page == 'manage' %} is-active{% endif %}" href="/manage"{% if active_page == 'manage' %} aria-current="page"{% endif %}>Управление</a>
         <a class="nav-link{% if active_page == 'report' %} is-active{% endif %}" href="/report"{% if active_page == 'report' %} aria-current="page"{% endif %}>Отчёт</a>
         <a class="nav-link{% if active_page == 'model' %} is-active{% endif %}" href="/model"{% if active_page == 'model' %} aria-current="page"{% endif %}>Модель</a>
-        <span class="nav-link is-disabled" aria-disabled="true">Журнал <span class="nav-soon">скоро</span></span>
+        <a class="nav-link{% if active_page == 'journal' %} is-active{% endif %}" href="/journal"{% if active_page == 'journal' %} aria-current="page"{% endif %}>Журнал</a>
         <span class="topnav-spacer"></span>
         {% if shell %}
         <span class="topnav-hint">{{ shell.season_label }}</span>
