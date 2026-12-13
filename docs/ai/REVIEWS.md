@@ -29,3 +29,4 @@
 | T22 | feat/T22-automation-settings | 368b004 | ses_d914a2939ffeQ1Yn5efLs05KA5 | approved | APPROVE | 2026-12-13 |
 | T21 | feat/T21-bulk-operations | 5960812 | ses_d911a608fffeYC7Y4avywfjDUp | approved | APPROVE | 2026-12-13 |
 | T16 | feat/T16-world-polish | 09c3c80 | ses_d9089acb8ffeBdmYmpPY8ThpNy | approved | APPROVE | 2026-12-13 |
+| T18 | feat/T18-final-release | c512d9c | ses_d90410510ffekpowsrnxAFBGq9 | pending | — | 2026-12-13 |
