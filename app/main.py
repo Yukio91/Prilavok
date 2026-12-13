@@ -20,6 +20,12 @@ from app.services.automation_settings import (
     load_automation_settings,
     save_automation_settings,
 )
+from app.services.bulk_history import (
+    BulkHistoryError,
+    BulkHistoryResult,
+    generate_bulk_history,
+    load_bulk_history,
+)
 from app.services.dashboard import load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
@@ -325,6 +331,50 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         except AutomationSettingsError as exc:
             return render_automation(request, error=str(exc), status_code=400)
         return render_automation(request, action=action)
+
+    def render_bulk_history(
+        request: Request,
+        *,
+        result: BulkHistoryResult | None = None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = load_bulk_history(request.app.state.db_path)
+        return templates.TemplateResponse(
+            request=request,
+            name="bulk_history.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "demo",
+                "shell": view.shell,
+                "view": view,
+                "result": result,
+                "error": error,
+                "form_days": 5,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/demo/history", response_class=HTMLResponse, tags=["pages"])
+    def bulk_history_page(request: Request) -> HTMLResponse:
+        """Render the bulk day generator for the demo flow."""
+        return render_bulk_history(request)
+
+    @application.post("/demo/history", response_class=HTMLResponse, tags=["actions"])
+    def bulk_history_generate(
+        request: Request,
+        days: str = Form(""),
+    ) -> HTMLResponse:
+        """Generate several closed days with purchases, sales, and events."""
+        try:
+            result = generate_bulk_history(
+                request.app.state.db_path,
+                days=days,
+            )
+        except BulkHistoryError as exc:
+            return render_bulk_history(request, error=str(exc), status_code=400)
+        return render_bulk_history(request, result=result)
 
     def render_model(
         request: Request,

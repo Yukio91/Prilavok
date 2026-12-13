@@ -27,3 +27,4 @@
 | T14 | feat/T14-model | afe7e38 | ses_d91b20f7dffetPl42yK356u6hE | approved | APPROVE | 2026-12-13 |
 | T15 | feat/T15-journal | 04d5ab6 | ses_d917c081affercGDAxn7BWbLHO | approved | APPROVE | 2026-12-13 |
 | T22 | feat/T22-automation-settings | 368b004 | ses_d914a2939ffeQ1Yn5efLs05KA5 | approved | APPROVE | 2026-12-13 |
+| T21 | feat/T21-bulk-operations | 5960812 | ses_d911a608fffeYC7Y4avywfjDUp | approved | APPROVE | 2026-12-13 |

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Демо-поток · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Демо-поток</h1>
+    <p class="lead">
+      Сыграйте несколько дней подряд одним нажатием: генератор покупает товар,
+      закрывает день обычной симуляцией и открывает следующее утро. Так в
+      журнале появляется много закупок, продаж и событий — удобно проверять
+      поиск, фильтры, страницы и сверку итогов.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.shell.season_label }}</span>
+      <span class="badge badge-neutral">Аренда {{ view.rent|money }} ₽/день</span>
+      <span class="badge badge-neutral">Закрыто дней: {{ view.closed_days }}</span>
+      <span class="badge badge-neutral">Событий: {{ view.events_total|money }}</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Текущее состояние</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.shell.cash|money }} ₽</strong>
+    <span class="head-note">
+      {% if view.can_generate %}
+      Сейчас утро дня {{ view.shell.day }} — можно запускать поток
+      {% else %}
+      День закрыт. Откройте новое утро, чтобы продолжить
+      {% endif %}
+    </span>
+    <div class="head-card-foot">
+      <span>Полок в игре</span>
+      <span>{{ view.listings_total }}</span>
+    </div>
+  </aside>
+</section>
+
+{% if result %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Готово · {{ result.days }} дн.</span>
+    <strong>Поток операций создан</strong>
+    <p>{{ result.detail }}</p>
+  </div>
+</section>
+
+<section class="kpi-grid" aria-label="Итоги генерации">
+  <article class="kpi-card is-good">
+    <span class="kpi-label">Закупки</span>
+    <strong class="kpi-value">{{ result.purchases|money }}</strong>
+    <span class="kpi-note">Строк в журнале за дни {{ result.start_day }}–{{ result.last_closed_day }}</span>
+  </article>
+
+  <article class="kpi-card is-good">
+    <span class="kpi-label">Строки продаж</span>
+    <strong class="kpi-value">{{ result.sales|money }}</strong>
+    <span class="kpi-note">По одной строке на полку за день</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Новые события</span>
+    <strong class="kpi-value">{{ result.events|money }}</strong>
+    <span class="kpi-note">Закупки, итоги дней и веса спроса</span>
+  </article>
+
+  <article class="kpi-card {% if result.cash_after >= result.cash_before %}is-good{% else %}is-alert{% endif %}">
+    <span class="kpi-label">Касса после потока</span>
+    <strong class="kpi-value">{{ result.cash_after|money }} ₽</strong>
+    <span class="kpi-note">Выручка {{ result.revenue|money }} ₽ за {{ result.days }} дн.</span>
+  </article>
+</section>
+
+<section class="action-banner is-neutral bulk-next" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Что дальше</span>
+    <strong>Сейчас утро дня {{ result.end_day }}, уровень «{{ result.level_label }}»</strong>
+    <p>
+      Все созданные операции уже в журнале: проверьте страницы, поиск и
+      сверку закрытых дней.
+    </p>
+  </div>
+  <a class="btn" href="/journal">Открыть журнал</a>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Поток не создан</span>
+  <strong>{{ error }}</strong>
+  <p>Состояние игры не изменилось. Исправьте число дней и попробуйте снова.</p>
+</section>
+{% endif %}
+
+{% if view.can_generate %}
+<section class="panel bulk-generator">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Генератор</span>
+      <h2>Сыграть несколько дней подряд</h2>
+      <p class="panel-sub">
+        Каждый день: докупает полки с остатком ниже 10 единиц, затем обычное
+        закрытие дня и открытие следующего утра.
+      </p>
+    </div>
+    <span class="badge badge-neutral">до {{ view.max_days }} дней</span>
+  </header>
+
+  <div class="panel-body">
+    <form class="bulk-form" method="post" action="/demo/history">
+      <label class="automation-field">
+        <span>Сколько дней сыграть</span>
+        <input
+          class="field field-days"
+          type="number"
+          name="days"
+          min="1"
+          max="{{ view.max_days }}"
+          step="1"
+          value="{{ form_days }}"
+          required
+        >
+      </label>
+      <button class="btn" type="submit">Сгенерировать поток</button>
+      <span class="bulk-hint">
+        Примерно {{ view.listings_total * form_days|int }} строк продаж за
+        {{ form_days }} дн. Действие изменит игру и не отменяется.
+      </span>
+    </form>
+
+    <ol class="bulk-steps">
+      <li>Генератор докупает каждую полку с остатком ниже 10 единиц, пока хватает кассы после аренды.</li>
+      <li>День закрывается обычной симуляцией: спрос, продажи, остатки, веса и вечерний отчёт.</li>
+      <li>Следующее утро открывается штатным переходом; автоматизация и развитие бизнеса работают как в игре.</li>
+    </ol>
+  </div>
+</section>
+{% else %}
+<section class="action-banner is-neutral" role="status">
+  <span class="action-kicker">Генерация недоступна</span>
+  <strong>День уже закрыт</strong>
+  <p>
+    Вернитесь на дашборд и откройте следующий день: генератор запускается
+    только утром, чтобы каждый новый день начинался с закупки.
+  </p>
+  <a class="btn" href="/">На дашборд</a>
+</section>
+{% endif %}
+
+<section class="panel bulk-purpose">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Зачем это нужно</span>
+      <h2>Проверка таблиц на объёме</h2>
+      <p class="panel-sub">Большой поток операций не ломает поиск, фильтры и сверку</p>
+    </div>
+  </header>
+  <div class="panel-body bulk-purpose-body">
+    <p>
+      После генерации в журнале появляются десятки страниц: ищите по названию
+      товара, фильтруйте по типу и диапазону дней, сравнивайте итоги закрытых
+      дней с закупками и продажами. Сверка считается по фактическим строкам,
+      поэтому поток должен сходиться до рубля.
+    </p>
+    <a class="panel-link" href="/journal">Перейти в журнал операций →</a>
+  </div>
+</section>
+{% endblock %}
