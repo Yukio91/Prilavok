@@ -10,7 +10,7 @@
     <p class="lead">
       {% if view.open_day %}
       {{ view.season_label }}. На полках {{ view.totals.sku_count }} SKU и
-      {{ view.totals.stock_units }} единиц товара. Прогноз дня —
+      {{ view.totals.stock_units }} ед. товара. Прогноз дня —
       {{ view.totals.expected_revenue|money }} ₽ выручки.
       {% else %}
       {{ view.season_label }}. День закрыт: итоги готовы, следующий начнётся с новой закупки.
@@ -38,8 +38,45 @@
       <span>{% if view.yesterday %}После дня {{ view.yesterday.day }}{% else %}Первый день{% endif %}</span>
       <span>{{ view.shell.level_label }}</span>
     </div>
+
+    {% if view.open_day %}
+    <form class="head-action" method="post" action="/day/close">
+      <button class="btn btn-day" type="submit">Закрыть день</button>
+      <span class="head-action-note">Продажи, аренда и отчёт — сразу</span>
+    </form>
+    {% else %}
+    <div class="head-action">
+      <a class="btn btn-day" href="/report">Отчёт за день {{ view.shell.day }} →</a>
+      <form method="post" action="/day/next">
+        <button class="btn btn-day-ghost" type="submit">Следующий день</button>
+      </form>
+    </div>
+    {% endif %}
   </aside>
 </section>
+
+{% if started_day %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Новое утро</span>
+    <strong>День {{ started_day }} открыт</strong>
+    <p>
+      Касса и полки перенесены. Развитие и включённые правила автоматизации
+      уже применены — подробности в журнале ниже.
+    </p>
+  </div>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">День не закрыт</span>
+    <strong>{{ error }}</strong>
+    <p>Числа на экране не изменились. Исправьте остатки или цены и попробуйте снова.</p>
+  </div>
+</section>
+{% endif %}
 
 <section class="kpi-grid" aria-label="Главные показатели">
   <article class="kpi-card">
@@ -82,7 +119,7 @@
         <div>
           <span class="card-kicker">Ассортимент</span>
           <h2>Полки и прогноз</h2>
-          <p class="panel-sub">{{ view.totals.sku_count }} SKU · {{ view.totals.stock_units }} единиц · {{ view.totals.promo_count }} промо</p>
+          <p class="panel-sub">{{ view.totals.sku_count }} SKU · {{ view.totals.stock_units }} ед. · {{ view.totals.promo_count }} промо</p>
         </div>
         <div class="panel-actions">
           <span class="badge badge-neutral">{{ view.totals.forecast_units }} ед. спроса</span>
@@ -351,6 +388,7 @@
         <p class="hint">
           {{ view.yesterday.season_label }}{% if view.yesterday.lost_revenue > 0 %} · {{ view.yesterday.lost_revenue|money }} ₽ недополучено из-за пустых полок{% endif %}.
         </p>
+        <a class="panel-link" href="/report">Полный отчёт →</a>
       </div>
       {% else %}
       <p class="empty-note">Первый день ещё не закрыт — отчёт появится вечером.</p>
