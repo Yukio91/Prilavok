@@ -35,3 +35,4 @@
 | T24 | feat/T24-fresh-start | 12a0f4d | ses_d8fd88e53ffe29GKpHkGE3KTXX | approved | APPROVE | 2026-12-13 |
 | T25 | feat/T25-live-buyers | 6abe97f | ses_d8fbc4951ffebGIZkr44ntydUE | approved | APPROVE | 2026-12-13 |
 | T26 | feat/T26-acceptance-toasts | 9d9786e | ses_d8fa98370ffeCL3HTu0twyA3Lr | approved | APPROVE | 2026-12-13 |
+| T27 | feat/T27-progression-criteria | c6c0821 | ses_d8f9d7c7dffevv5i8tgQZUoOgs | pending | — | 2026-12-13 |
