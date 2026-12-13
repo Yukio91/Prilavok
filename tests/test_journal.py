@@ -238,3 +238,59 @@ def test_http_filters_owner_entries_and_empty_state(demo_db: Path) -> None:
     assert "Владелец забрал 5 000 ₽" in owner.text
     assert "14 929 ₽" in owner.text
     assert "-5 000 ₽" in owner.text
+
+
+def test_http_filter_form_accepts_blank_and_invalid_numbers(demo_db: Path) -> None:
+    """The plain GET form submits empty optional fields as empty strings."""
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        blank = client.get(
+            "/journal",
+            params={
+                "q": "",
+                "kind": "",
+                "store": "",
+                "product": "",
+                "day_from": "",
+                "day_to": "",
+            },
+        )
+        search = client.get(
+            "/journal",
+            params={
+                "q": "кирпичик",
+                "kind": "",
+                "store": "",
+                "product": "",
+                "day_from": "",
+                "day_to": "",
+            },
+        )
+        invalid = client.get(
+            "/journal",
+            params={
+                "store": "abc",
+                "product": "1.5",
+                "day_from": "abc",
+                "day_to": "",
+                "page": "abc",
+            },
+        )
+        overflow = client.get(
+            "/journal",
+            params={"store": "9" * 40, "product": "9" * 40},
+        )
+
+    assert blank.status_code == 200
+    assert "Журнал операций" in blank.text
+    assert "Найдено: 37" in blank.text
+
+    assert search.status_code == 200
+    assert "Найдено: 5" in search.text
+    assert "Кирпичик" in search.text
+
+    assert invalid.status_code == 200
+    assert "Найдено: 37" in invalid.text
+
+    assert overflow.status_code == 200
+    assert "Найдено: 37" in overflow.text

@@ -29,6 +29,23 @@ from app.services.owner import OwnerAction, OwnerError, withdraw
 from app.services.report import ReportError, load_report
 
 BASE_DIR = Path(__file__).resolve().parent
+SQLITE_INT_MAX = 2**63 - 1
+
+
+def _optional_int(raw: str | None) -> int | None:
+    """Parse a query-string number, treating blank or invalid input as absent."""
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        value = int(text)
+    except ValueError:
+        return None
+    if not -SQLITE_INT_MAX - 1 <= value <= SQLITE_INT_MAX:
+        return None
+    return value
 
 
 def create_app(db_path: str | Path | None = None) -> FastAPI:
@@ -290,22 +307,22 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         request: Request,
         q: str = "",
         kind: str | None = None,
-        store: int | None = None,
-        product: int | None = None,
-        day_from: int | None = None,
-        day_to: int | None = None,
-        page: int = 1,
+        store: str | None = None,
+        product: str | None = None,
+        day_from: str | None = None,
+        day_to: str | None = None,
+        page: str | None = None,
     ) -> HTMLResponse:
         """Render the filtered operations journal and its reconciliation."""
         view = load_journal(
             request.app.state.db_path,
             query=q,
             kind=kind,
-            store_id=store,
-            product_id=product,
-            day_from=day_from,
-            day_to=day_to,
-            page=page,
+            store_id=_optional_int(store),
+            product_id=_optional_int(product),
+            day_from=_optional_int(day_from),
+            day_to=_optional_int(day_to),
+            page=_optional_int(page) or 1,
         )
         return templates.TemplateResponse(
             request=request,
