@@ -23,3 +23,4 @@
 | T11 | feat/T11-dashboard | 0ef751a | ses_d94dedd17ffeCZjhJIwrgiiYj4 | approved | APPROVE | 2026-12-12 |
 | T12 | feat/T12-management | 066f79b | ses_d94a69ac9ffeKdGfzU2qQfMBuL | approved | APPROVE | 2026-12-12 |
 | T13 | feat/T13-day-cycle | 01a4194 | ses_d91ee1c63ffeiz7VMCXR9Bkaob | approved | APPROVE | 2026-12-13 |
+| T20 | feat/T20-owner-money | 7e1138c | ses_d91d0866dffe3A5dWCQOthsHGd | pending | — | 2026-12-13 |
