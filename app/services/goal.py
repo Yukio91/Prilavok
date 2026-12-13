@@ -110,13 +110,14 @@ def evaluate_goal_locked(
 
 
 def restart_game(db_path: str | Path | None = None) -> GoalProgress:
-    """Discard the current SQLite party and rebuild the demo game."""
-    from app.seed_demo import ensure_demo_seed
+    """Discard the current SQLite party and rebuild a fresh day-one game."""
+    from app.seed_demo import ensure_game_seed
 
     path = resolve_db_path(db_path)
     with connection(path) as conn:
         conn.execute(
-            "DELETE FROM meta WHERE key IN ('demo_seed', 'demo_seed_version')"
+            "DELETE FROM meta WHERE key IN "
+            "('demo_seed', 'demo_seed_version', 'game_seed', 'game_seed_version')"
         )
-    ensure_demo_seed(path)
+    ensure_game_seed(path)
     return load_goal(path)

@@ -233,7 +233,7 @@ def test_report_page_shows_an_empty_state(
             "UPDATE game SET day = 1, phase = 'morning', cash = 17000 WHERE id = 1"
         )
 
-    monkeypatch.setattr("app.main.ensure_demo_seed", lambda db_path: False)
+    monkeypatch.setattr("app.main.ensure_game_seed", lambda db_path: False)
     application = create_app(demo_db)
     with TestClient(application) as client:
         response = client.get("/report")

@@ -181,6 +181,7 @@
     {% elif view.tutorial.step == 1 %}
     <h2 id="tutorial-title">Утром подготовьте полки</h2>
     <ul>
+      <li>В день 1 полки пустые — это нормально: сначала закупите товар на стартовый капитал, потом закрывайте день.</li>
       <li>Откройте <a class="panel-link" href="/manage">Управление</a>: там цена, остаток, прогноз и покупка по каждой полке.</li>
       <li>Товары со статусом «риск дефицита» или «нет в наличии» сначала купите кнопкой «Купить». Покупка сразу списывает кассу, но оставляет деньги на аренду.</li>
       <li>При желании меняйте цену и промо 5/10/15%: прогноз и журнал обновятся сразу. Не хватает денег — игра отклонит покупку и объяснит доступный бюджет.</li>
@@ -341,6 +342,8 @@
     <path class="world-path" d="M0 210 L720 202"></path>
 
     {% for store in view.stores %}
+    <a href="/manage" class="world-store-link">
+      <title>Управление полками: {{ store.name }}</title>
     <g class="world-store" transform="translate({{ 55 if view.stores|length == 1 else 25 + loop.index0 * 340 }} 38)">
       <polygon class="world-roof" points="18,58 140,16 262,58"></polygon>
       <rect class="world-building" x="35" y="56" width="210" height="134" rx="12"></rect>
@@ -360,13 +363,14 @@
       {% for i in range(total_shoppers) %}
       {% set is_lost = view.shell.phase == 'evening' and i >= store.shoppers_bought %}
       <g transform="translate({{ 4 + i * 46 }} {{ (i % 2) * 3 }})">
-        <g class="shopper {% if is_lost %}shopper-lost{% elif i % 3 == 0 %}shopper-a{% elif i % 3 == 1 %}shopper-b{% else %}shopper-c{% endif %}" style="animation-delay:-{{ i * 0.35 }}s">
+        <g class="shopper {% if is_lost %}shopper-lost{% elif i % 3 == 0 %}shopper-a{% elif i % 3 == 1 %}shopper-b{% else %}shopper-c{% endif %}" style="animation-delay:-{{ i * 0.35 }}s; animation-duration:{{ 2.6 + i * 0.3 }}s">
           <circle class="shopper-head" cx="14" cy="154" r="10"></circle>
           <rect class="shopper-body" x="4" y="165" width="20" height="25" rx="9"></rect>
         </g>
       </g>
       {% endfor %}
     </g>
+    </a>
     {% endfor %}
   </svg>
 </section>

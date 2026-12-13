@@ -18,7 +18,7 @@ from app.formatting import (
     format_signed_money,
     format_weight,
 )
-from app.seed_demo import ensure_demo_seed
+from app.seed_demo import ensure_game_seed
 from app.services import management
 from app.services.automation_settings import (
     AutomationSettingsAction,
@@ -124,7 +124,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.db_path = resolved_db_path
-        ensure_demo_seed(resolved_db_path)
+        ensure_game_seed(resolved_db_path)
         yield
 
     application = FastAPI(

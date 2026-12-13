@@ -464,10 +464,18 @@ a.nav-link:hover {
 
 .world-sky { fill: #e7efe2; }
 .world-sun { fill: #e8aa45; }
-.world-cloud { fill: rgba(255, 253, 248, 0.82); }
+.world-cloud {
+  fill: rgba(255, 253, 248, 0.82);
+  animation: world-drift 9s ease-in-out infinite alternate;
+}
 .world-ground { fill: #cdbd9d; }
 .world-path { fill: none; stroke: rgba(255, 253, 248, 0.55); stroke-width: 3; }
-.world-tree-top { fill: #4f8265; }
+.world-tree-top {
+  fill: #4f8265;
+  animation: world-sway 5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
 .world-tree-trunk { fill: #7a5a3c; }
 .world-building { fill: #fff8e9; stroke: #cbbd9d; stroke-width: 2; }
 .world-roof { fill: #315f4d; }
@@ -494,8 +502,32 @@ a.nav-link:hover {
 .shopper-lost .shopper-head { fill: #cbb59b; }
 
 @keyframes world-bob {
-  from { transform: translateY(0); }
-  to { transform: translateY(-3px); }
+  from { transform: translate(0, 0); }
+  to { transform: translate(14px, -2px); }
+}
+
+@keyframes world-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(12px); }
+}
+
+@keyframes world-sway {
+  from { transform: rotate(-1.2deg); }
+  to { transform: rotate(1.2deg); }
+}
+
+.world-store-link {
+  cursor: pointer;
+}
+
+.world-store-link:hover .world-building,
+.world-store-link:focus .world-building {
+  stroke: var(--amber);
+  stroke-width: 3;
+}
+
+.world-store-link:hover .shopper-body {
+  filter: brightness(1.15);
 }
 
 .dashboard-grid {
@@ -2534,7 +2566,9 @@ a.nav-link:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shopper {
+  .shopper,
+  .world-cloud,
+  .world-tree-top {
     animation: none;
   }
 
