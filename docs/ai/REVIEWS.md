@@ -24,3 +24,4 @@
 | T12 | feat/T12-management | 066f79b | ses_d94a69ac9ffeKdGfzU2qQfMBuL | approved | APPROVE | 2026-12-12 |
 | T13 | feat/T13-day-cycle | 01a4194 | ses_d91ee1c63ffeiz7VMCXR9Bkaob | approved | APPROVE | 2026-12-13 |
 | T20 | feat/T20-owner-money | 0836e3f | ses_d91d0866dffe3A5dWCQOthsHGd | approved | APPROVE | 2026-12-13 |
+| T14 | feat/T14-model | afe7e38 | ses_d91b20f7dffetPl42yK356u6hE | approved | APPROVE | 2026-12-13 |
