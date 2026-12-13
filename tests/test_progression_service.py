@@ -59,6 +59,19 @@ def set_morning(db_path: Path, *, cash: int, day: int | None = None) -> None:
         )
 
 
+def set_trading_stats(db_path: Path) -> None:
+    """Give closed-day totals that satisfy both progression levels."""
+    with connection(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE days
+            SET revenue = 70000, sold_units = 900,
+                net_profit = 30000, gross_profit = 31000
+            WHERE day = 1
+            """
+        )
+
+
 def snapshot(db_path: Path) -> dict[str, object]:
     """Capture state that must survive a no-op or a rolled-back pass."""
     with connection(db_path) as conn:
@@ -246,6 +259,7 @@ def test_second_point_opens_after_shop_and_requires_its_day(
     buy_progression(demo_db, level=2)
 
     set_morning(demo_db, cash=60_000, day=6)
+    set_trading_stats(demo_db)
     with pytest.raises(ProgressionInputError, match="Взнос развития"):
         buy_progression(demo_db, level=3)
 
@@ -264,6 +278,7 @@ def test_manual_purchases_open_the_whole_chain_and_full_assortment(
     demo_db: Path,
 ) -> None:
     set_morning(demo_db, cash=100_000, day=10)
+    set_trading_stats(demo_db)
 
     shop_result = buy_progression(demo_db, level=2)
     point_result = buy_progression(demo_db, level=3)

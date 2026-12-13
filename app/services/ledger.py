@@ -21,6 +21,24 @@ def investments_for_day(conn: sqlite3.Connection, day: int) -> int:
     return 0 if row is None else int(row["total"])
 
 
+def trading_totals(conn: sqlite3.Connection) -> tuple[int, int, int]:
+    """Return cumulative revenue, sold units, and net profit of closed days."""
+    row = fetch_one(
+        conn,
+        """
+        SELECT
+            COALESCE(SUM(revenue), 0) AS revenue,
+            COALESCE(SUM(sold_units), 0) AS sold,
+            COALESCE(SUM(net_profit), 0) AS net_profit
+        FROM days
+        WHERE status = 'closed'
+        """,
+    )
+    if row is None:
+        return (0, 0, 0)
+    return (int(row["revenue"]), int(row["sold"]), int(row["net_profit"]))
+
+
 def live_demand_snapshot(
     conn: sqlite3.Connection,
     day: int,

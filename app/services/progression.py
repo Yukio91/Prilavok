@@ -21,6 +21,7 @@ from app.domain.progression import (
 )
 from app.formatting import format_money, format_ru_number
 from app.services.goal import evaluate_goal_locked
+from app.services.ledger import trading_totals
 from app.services.weights_init import insert_initial_weights
 
 
@@ -125,11 +126,26 @@ def buy_progression_locked(
 
     rule = LEVEL_RULES[current_level]
     fee = int(rule.fee)
-    if day < rule.min_day or cash < rule.min_cash or cash - fee < 0:
+    revenue_total, sold_total, net_profit_total = trading_totals(conn)
+    unmet: list[str] = []
+    if day < rule.min_day:
+        unmet.append(f"день не раньше {rule.min_day}")
+    if cash < rule.min_cash:
+        unmet.append(f"касса не меньше {format_money(rule.min_cash)} ₽")
+    if revenue_total < rule.min_revenue:
+        unmet.append(f"выручка не меньше {format_money(rule.min_revenue)} ₽")
+    if sold_total < rule.min_sold:
+        unmet.append(f"продано единиц не меньше {rule.min_sold}")
+    if net_profit_total < rule.min_net_profit:
+        unmet.append(
+            f"чистая прибыль не меньше {format_money(rule.min_net_profit)} ₽"
+        )
+    if unmet or cash - fee < 0:
         raise ProgressionInputError(
-            f"Для уровня {level} нужен день не раньше {rule.min_day} и касса "
-            f"не меньше {format_money(rule.min_cash)} ₽. Взнос развития — "
-            f"{format_money(fee)} ₽."
+            f"Для уровня {level} не хватает условий: {'; '.join(unmet)}. "
+            f"Взнос развития — {format_money(fee)} ₽."
+            if unmet
+            else f"Для уровня {level} не хватает денег на взнос {format_money(fee)} ₽."
         )
 
     stores = fetch_all(

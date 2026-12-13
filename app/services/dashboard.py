@@ -21,6 +21,7 @@ from app.domain.progression import (
 from app.formatting import format_money, format_ru_number
 from app.services.acceptance import AcceptanceView, load_acceptance_locked
 from app.services.daily_events import DailyEventView, load_daily_event_locked
+from app.services.ledger import trading_totals
 from app.services.live_day import LiveDayView, load_live_day_locked
 from app.services.owner import OwnerView, load_owner_view
 from app.services.tutorial import TutorialView, load_tutorial_locked
@@ -161,6 +162,19 @@ class LevelStep:
 
 
 @dataclass(frozen=True)
+class ProgressCriterion:
+    """One progression requirement with its current progress."""
+
+    key: str
+    label: str
+    current: int
+    target: int
+    kind: str
+    met: bool
+    percent: int
+
+
+@dataclass(frozen=True)
 class ProgressView:
     """Current level and requirements for the next one."""
 
@@ -180,6 +194,7 @@ class ProgressView:
     perk: str
     fee: int = 0
     can_buy: bool = False
+    criteria: tuple[ProgressCriterion, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -330,6 +345,7 @@ def load_dashboard(
             rent=rent,
             phase=str(game["phase"]),
         )
+        revenue_total, sold_total, net_profit_total = trading_totals(conn)
 
     shell = LayoutState(
         day=int(game["day"]),
@@ -356,6 +372,9 @@ def load_dashboard(
             cash=int(game["cash"]),
             phase=str(game["phase"]),
             outcome=str(game["outcome"]),
+            revenue=revenue_total,
+            sold=sold_total,
+            net_profit=net_profit_total,
         ),
         owner=owner,
         events=events,
@@ -698,6 +717,9 @@ def _build_progress(
     cash: int,
     phase: str = "morning",
     outcome: str = "active",
+    revenue: int = 0,
+    sold: int = 0,
+    net_profit: int = 0,
 ) -> ProgressView:
     levels = tuple(
         LevelStep(
@@ -734,15 +756,42 @@ def _build_progress(
     rule = LEVEL_RULES[level]
     day_met = day >= rule.min_day
     cash_met = cash >= rule.min_cash
+    criteria_values = (
+        ("day", "День", day, rule.min_day, "day"),
+        ("cash", "Касса", cash, rule.min_cash, "money"),
+        ("revenue", "Выручка за партию", revenue, rule.min_revenue, "money"),
+        ("sold", "Продано единиц", sold, rule.min_sold, "count"),
+        (
+            "net_profit",
+            "Чистая прибыль",
+            net_profit,
+            rule.min_net_profit,
+            "money",
+        ),
+    )
+    criteria = tuple(
+        ProgressCriterion(
+            key=key,
+            label=label,
+            current=current,
+            target=target,
+            kind=kind,
+            met=current >= target,
+            percent=100 if target <= 0 else min(100, current * 100 // target),
+        )
+        for key, label, current, target, kind in criteria_values
+    )
     if level == 1:
         perk = (
             f"Трафик {format_ru_number(SHOP_TRAFFIC)} · аренда {SHOP_RENT} ₽/день · "
-            f"взнос {format_money(rule.fee)} ₽ · +{len(rule.products)} SKU"
+            f"взнос {format_money(rule.fee)} ₽ · выручка от {format_money(rule.min_revenue)} ₽ · "
+            f"продаж от {rule.min_sold} · чистая прибыль от {format_money(rule.min_net_profit)} ₽"
         )
     else:
         perk = (
             f"Трафик {format_ru_number(POINT_TRAFFIC)} · аренда {POINT_RENT} ₽/день · "
-            f"взнос {format_money(rule.fee)} ₽ · +{len(rule.products)} SKU"
+            f"взнос {format_money(rule.fee)} ₽ · выручка от {format_money(rule.min_revenue)} ₽ · "
+            f"продаж от {rule.min_sold} · чистая прибыль от {format_money(rule.min_net_profit)} ₽"
         )
 
     return ProgressView(
@@ -762,12 +811,12 @@ def _build_progress(
         perk=perk,
         fee=int(rule.fee),
         can_buy=(
-            day_met
-            and cash_met
+            all(criterion.met for criterion in criteria)
             and cash - int(rule.fee) >= 0
             and phase == "morning"
             and outcome == "active"
         ),
+        criteria=criteria,
     )
 
 

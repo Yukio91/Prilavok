@@ -34,6 +34,14 @@ def set_morning(db_path: Path, *, day: int, cash: int) -> None:
             "WHERE status = 'open'",
             (day, cash),
         )
+        conn.execute(
+            """
+            UPDATE days
+            SET revenue = 70000, sold_units = 900,
+                net_profit = 30000, gross_profit = 31000
+            WHERE day = 1
+            """
+        )
 
 
 def product_by_sku(view_products: tuple[ProductView, ...], sku: str) -> ProductView:
@@ -137,7 +145,19 @@ def test_progress_shows_both_requirements(demo_db: Path) -> None:
     assert progress.cash_left == 10_057
     assert progress.day_percent == 100
     assert progress.cash_percent == 66
-    assert progress.perk == "Трафик 1,6 · аренда 350 ₽/день · взнос 5 000 ₽ · +4 SKU"
+    assert progress.perk == (
+        "Трафик 1,6 · аренда 350 ₽/день · взнос 5 000 ₽ · "
+        "выручка от 15 000 ₽ · продаж от 200 · чистая прибыль от 6 000 ₽"
+    )
+    assert [criterion.key for criterion in progress.criteria] == [
+        "day",
+        "cash",
+        "revenue",
+        "sold",
+        "net_profit",
+    ]
+    assert progress.criteria[2].percent == 100
+    assert progress.criteria[3].percent == 100
     assert [step.state for step in progress.levels] == [
         "current",
         "locked",

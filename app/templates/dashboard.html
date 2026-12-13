@@ -565,27 +565,34 @@
         {% else %}
         <p class="progress-lead">Следующий шаг — <strong>{{ view.progress.target_title }}</strong></p>
 
+        {% for criterion in view.progress.criteria %}
         <div class="requirement">
           <div class="requirement-head">
-            <span>День</span>
-            <strong>{{ view.shell.day }} / {{ view.progress.min_day }}</strong>
+            <span>{{ criterion.label }}</span>
+            <strong>
+              {% if criterion.kind == 'money' %}
+              {{ criterion.current|money }} / {{ criterion.target|money }} ₽
+              {% elif criterion.kind == 'day' %}
+              {{ criterion.current }} / {{ criterion.target }}
+              {% else %}
+              {{ criterion.current }} / {{ criterion.target }} ед.
+              {% endif %}
+            </strong>
           </div>
-          <div class="meter"><span style="width: {{ view.progress.day_percent }}%"></span></div>
+          <div class="meter"><span style="width: {{ criterion.percent }}%"></span></div>
           <span class="requirement-note">
-            {% if view.progress.day_met %}условие выполнено{% else %}ещё {{ view.progress.days_left }} дн.{% endif %}
+            {% if criterion.met %}
+            условие выполнено · {{ criterion.percent }}%
+            {% elif criterion.kind == 'day' %}
+            ещё {{ criterion.target - criterion.current }} дн. · {{ criterion.percent }}%
+            {% elif criterion.kind == 'money' %}
+            ещё {{ (criterion.target - criterion.current)|money }} ₽ · {{ criterion.percent }}%
+            {% else %}
+            ещё {{ criterion.target - criterion.current }} ед. · {{ criterion.percent }}%
+            {% endif %}
           </span>
         </div>
-
-        <div class="requirement">
-          <div class="requirement-head">
-            <span>Касса</span>
-            <strong>{{ view.shell.cash|money }} / {{ view.progress.min_cash|money }} ₽</strong>
-          </div>
-          <div class="meter"><span style="width: {{ view.progress.cash_percent }}%"></span></div>
-          <span class="requirement-note">
-            {% if view.progress.cash_met %}условие выполнено{% else %}ещё {{ view.progress.cash_left|money }} ₽{% endif %}
-          </span>
-        </div>
+        {% endfor %}
 
         <p class="hint">{{ view.progress.perk }}</p>
         {% if view.progress.can_buy %}
@@ -596,7 +603,7 @@
           </button>
         </form>
         {% else %}
-        <p class="hint">Уровень откроется кнопкой после выполнения обоих условий; взнос спишется с кассы.</p>
+        <p class="hint">Уровень откроется кнопкой после выполнения всех условий; взнос спишется с кассы.</p>
         {% endif %}
         {% endif %}
 
