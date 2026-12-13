@@ -31,3 +31,4 @@
 | T16 | feat/T16-world-polish | 09c3c80 | ses_d9089acb8ffeBdmYmpPY8ThpNy | approved | APPROVE | 2026-12-13 |
 | T18 | feat/T18-final-release | c512d9c | ses_d90410510ffekpowsrnxAFBGq9 | approved | APPROVE | 2026-12-13 |
 | T17 | feat/T17-csv-import | ef5d644 | ses_d901a06aeffeRDhxb5cLI2MWxQ | approved | APPROVE | 2026-12-13 |
+| T23 | feat/T23-tutorial | 9b09102 | ses_d8ffbac7effeoCy2wH4rXqi3XW | approved | APPROVE | 2026-12-13 |

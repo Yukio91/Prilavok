@@ -74,6 +74,7 @@ from app.services.progression import (
     buy_progression,
 )
 from app.services.report import ReportError, ReportStateError, load_report
+from app.services.tutorial import TutorialInputError, advance_tutorial
 
 BASE_DIR = Path(__file__).resolve().parent
 SQLITE_INT_MAX = 2**63 - 1
@@ -297,6 +298,24 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=400,
             )
         return render_dashboard(request, owner_action=action)
+
+    @application.post("/tutorial/step", tags=["actions"])
+    def tutorial_step(
+        request: Request,
+        action: str = Form(""),
+    ) -> RedirectResponse:
+        """Move the first-run tutorial and return to its panel."""
+        try:
+            advance_tutorial(request.app.state.db_path, action=action)
+        except TutorialInputError:
+            pass
+        return RedirectResponse(url="/#tutorial", status_code=303)
+
+    @application.post("/tutorial/reset", tags=["actions"])
+    def tutorial_reset(request: Request) -> RedirectResponse:
+        """Restart the first-run tutorial from its first step."""
+        advance_tutorial(request.app.state.db_path, action="restart")
+        return RedirectResponse(url="/#tutorial", status_code=303)
 
     @application.post("/events/choose", response_class=HTMLResponse, tags=["actions"])
     def choose_daily_event(
