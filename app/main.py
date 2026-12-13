@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -15,7 +15,10 @@ from app.formatting import format_money, format_signed_money
 from app.seed_demo import ensure_demo_seed
 from app.services import management
 from app.services.dashboard import load_dashboard
+from app.services.day import DayBalanceError, DayStateError, close_day
+from app.services.day_cycle import DayCycleError, start_next_day
 from app.services.management import ActionResult, ManagementError, load_management
+from app.services.report import ReportError, load_report
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -52,10 +55,16 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         """Liveness probe used by Render and local checks."""
         return {"status": "ok"}
 
-    @application.get("/", response_class=HTMLResponse, tags=["pages"])
-    def dashboard(request: Request) -> HTMLResponse:
-        """Render the current day dashboard."""
+    def render_dashboard(
+        request: Request,
+        *,
+        error: str | None = None,
+        started_day: int | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
         view = load_dashboard(request.app.state.db_path)
+        if not view.open_day or started_day != view.shell.day:
+            started_day = None
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
@@ -65,8 +74,79 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "active_page": "today",
                 "shell": view.shell,
                 "view": view,
+                "error": error,
+                "started_day": started_day,
             },
+            status_code=status_code,
         )
+
+    @application.get("/", response_class=HTMLResponse, tags=["pages"])
+    def dashboard(request: Request, started: int | None = None) -> HTMLResponse:
+        """Render the current day dashboard."""
+        return render_dashboard(request, started_day=started)
+
+    def render_report(
+        request: Request,
+        *,
+        day: int | None = None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = None
+        if error is None:
+            try:
+                view = load_report(request.app.state.db_path, day=day)
+            except (ReportError, ValueError):
+                error = (
+                    "Отчёт сейчас недоступен: состояние игры изменилось. "
+                    "Вернитесь на дашборд и обновите страницу."
+                )
+                status_code = 400
+        return templates.TemplateResponse(
+            request=request,
+            name="report.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "report",
+                "shell": view.shell if view is not None else None,
+                "view": view,
+                "error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/report", response_class=HTMLResponse, tags=["pages"])
+    def report_page(request: Request, day: int | None = None) -> HTMLResponse:
+        """Render the current or latest closed day report."""
+        return render_report(request, day=day)
+
+    @application.post("/day/close", tags=["actions"], response_model=None)
+    def close_day_action(request: Request) -> RedirectResponse | HTMLResponse:
+        """Simulate the open day and show its evening report."""
+        try:
+            report = close_day(request.app.state.db_path)
+        except DayStateError:
+            return RedirectResponse(url="/report", status_code=303)
+        except DayBalanceError:
+            return render_dashboard(
+                request,
+                error=(
+                    "День нельзя закрыть: выручки не хватит на аренду. "
+                    "Проверьте остатки, цены и промо."
+                ),
+                status_code=400,
+            )
+        return RedirectResponse(url=f"/report?day={report.day}", status_code=303)
+
+    @application.post("/day/next", tags=["actions"])
+    def next_day_action(request: Request) -> RedirectResponse:
+        """Open the next morning, then show its dashboard."""
+        try:
+            result = start_next_day(request.app.state.db_path)
+        except DayCycleError:
+            return RedirectResponse(url="/report", status_code=303)
+        return RedirectResponse(url=f"/?started={result.day}", status_code=303)
 
     def render_management(
         request: Request,

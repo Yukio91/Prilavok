@@ -77,95 +77,100 @@ def advance_progression(db_path: str | Path | None = None) -> ProgressionResult:
 
     with connection(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
-        game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
-        if game is None:
-            raise ProgressionStateError("game row is missing")
+        return advance_progression_locked(conn)
 
-        day = int(game["day"])
-        level = int(game["level"])
-        cash = int(game["cash"])
-        try:
-            plan = plan_progression(level=level, day=day, cash=cash)
-        except ValueError as exc:
-            raise ProgressionStateError(str(exc)) from exc
 
-        if not plan.steps:
-            return ProgressionResult(
-                day=day,
-                level_before=level,
-                level_after=level,
-                cash_before=cash,
-                cash_after=cash,
-                openings=(),
-            )
+def advance_progression_locked(conn: sqlite3.Connection) -> ProgressionResult:
+    """Unlock levels inside an existing immediate transaction."""
+    game = fetch_one(conn, "SELECT * FROM game WHERE id = 1")
+    if game is None:
+        raise ProgressionStateError("game row is missing")
 
-        stores = fetch_all(
-            conn,
-            "SELECT * FROM stores WHERE is_active = 1 ORDER BY id",
-        )
-        if not stores:
-            raise ProgressionStateError("no active stores")
-        shop = stores[0]
-        shop_id = int(shop["id"])
+    day = int(game["day"])
+    level = int(game["level"])
+    cash = int(game["cash"])
+    try:
+        plan = plan_progression(level=level, day=day, cash=cash)
+    except ValueError as exc:
+        raise ProgressionStateError(str(exc)) from exc
 
-        openings: list[ProgressionOpening] = []
-        current_level = level
-        for step in plan.steps:
-            if step.level == SHOP_LEVEL:
-                _upgrade_shop(conn, shop_id)
-                _unlock_products(conn, step.products, day)
-                _add_listings(conn, shop_id, step.products)
-                opening = ProgressionOpening(
-                    level=step.level,
-                    title="Магазин открыт",
-                    detail=_shop_detail(shop, step.products),
-                    store_id=shop_id,
-                    store_name=SHOP_STORE_NAME,
-                    products=tuple(product.name for product in step.products),
-                )
-            elif step.level == POINT_LEVEL:
-                point_id = _open_point(conn, day)
-                _unlock_products(conn, step.products, day)
-                _add_listings(conn, shop_id, step.products)
-                _add_point_listings(conn, point_id=point_id, shop_id=shop_id)
-                point_name = _store_name(conn, point_id)
-                opening = ProgressionOpening(
-                    level=step.level,
-                    title="Вторая точка открыта",
-                    detail=_point_detail(point_name, step.products),
-                    store_id=point_id,
-                    store_name=point_name,
-                    products=tuple(product.name for product in step.products),
-                )
-            else:
-                raise ProgressionStateError(
-                    f"unsupported progression level {step.level}"
-                )
-
-            _insert_event(
-                conn,
-                day=day,
-                kind="progress",
-                title=opening.title,
-                detail=opening.detail,
-                store_id=opening.store_id,
-            )
-            conn.execute(
-                "UPDATE game SET level = ?, updated_at = datetime('now') "
-                "WHERE id = 1",
-                (step.level,),
-            )
-            current_level = step.level
-            openings.append(opening)
-
+    if not plan.steps:
         return ProgressionResult(
             day=day,
             level_before=level,
-            level_after=current_level,
+            level_after=level,
             cash_before=cash,
             cash_after=cash,
-            openings=tuple(openings),
+            openings=(),
         )
+
+    stores = fetch_all(
+        conn,
+        "SELECT * FROM stores WHERE is_active = 1 ORDER BY id",
+    )
+    if not stores:
+        raise ProgressionStateError("no active stores")
+    shop = stores[0]
+    shop_id = int(shop["id"])
+
+    openings: list[ProgressionOpening] = []
+    current_level = level
+    for step in plan.steps:
+        if step.level == SHOP_LEVEL:
+            _upgrade_shop(conn, shop_id)
+            _unlock_products(conn, step.products, day)
+            _add_listings(conn, shop_id, step.products)
+            opening = ProgressionOpening(
+                level=step.level,
+                title="Магазин открыт",
+                detail=_shop_detail(shop, step.products),
+                store_id=shop_id,
+                store_name=SHOP_STORE_NAME,
+                products=tuple(product.name for product in step.products),
+            )
+        elif step.level == POINT_LEVEL:
+            point_id = _open_point(conn, day)
+            _unlock_products(conn, step.products, day)
+            _add_listings(conn, shop_id, step.products)
+            _add_point_listings(conn, point_id=point_id, shop_id=shop_id)
+            point_name = _store_name(conn, point_id)
+            opening = ProgressionOpening(
+                level=step.level,
+                title="Вторая точка открыта",
+                detail=_point_detail(point_name, step.products),
+                store_id=point_id,
+                store_name=point_name,
+                products=tuple(product.name for product in step.products),
+            )
+        else:
+            raise ProgressionStateError(
+                f"unsupported progression level {step.level}"
+            )
+
+        _insert_event(
+            conn,
+            day=day,
+            kind="progress",
+            title=opening.title,
+            detail=opening.detail,
+            store_id=opening.store_id,
+        )
+        conn.execute(
+            "UPDATE game SET level = ?, updated_at = datetime('now') "
+            "WHERE id = 1",
+            (step.level,),
+        )
+        current_level = step.level
+        openings.append(opening)
+
+    return ProgressionResult(
+        day=day,
+        level_before=level,
+        level_after=current_level,
+        cash_before=cash,
+        cash_after=cash,
+        openings=tuple(openings),
+    )
 
 
 def _upgrade_shop(conn: sqlite3.Connection, shop_id: int) -> None:

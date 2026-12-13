@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+
+{% block title %}
+{% if view and view.report %}Отчёт за день {{ view.report.day }}{% else %}Отчёт{% endif %} · {{ project_name }}
+{% endblock %}
+
+{% block content %}
+{% if error %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">Отчёт</p>
+    <h1>Отчёт недоступен</h1>
+    <p class="lead">Страница отчёта не смогла загрузить состояние игры.</p>
+  </div>
+</section>
+
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Ошибка отчёта</span>
+    <strong>{{ error }}</strong>
+    <p>Данные в SQLite не изменились.</p>
+  </div>
+  <a class="btn" href="/">На дашборд</a>
+</section>
+{% elif view and view.report %}
+
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.report.day }} · {{ view.report.season_label }}</p>
+    <h1>Отчёт за день {{ view.report.day }}</h1>
+    <p class="lead">
+      День закрыт: продажи, закупки и аренда сведены в один итог. Ниже —
+      откуда пришли деньги, сколько осталось на кассе и какие полки не
+      покрыли спрос.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">Сезон ×{{ '%g'|format(view.report.season_factor)|replace('.', ',') }}</span>
+      <span class="badge badge-neutral">{{ view.lines|length }} строк продаж</span>
+      {% if view.is_current %}
+      <span class="badge badge-neutral">Текущий день</span>
+      {% else %}
+      <span class="badge badge-neutral">Последний закрытый</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Касса в конце дня</span>
+      <span class="phase-pill">День {{ view.report.day }}</span>
+    </div>
+    <strong class="head-cash">{{ view.report.end_cash|money }} ₽</strong>
+    <span class="head-note">
+      Чистая прибыль: {{ view.report.net_profit|signed_money }} ₽
+    </span>
+    <div class="head-card-foot">
+      <span>Старт {{ view.report.start_cash|money }} ₽</span>
+      <span>Закупки {{ view.report.purchases_cost|money }} ₽</span>
+    </div>
+  </aside>
+</section>
+
+{% if view.can_start_next %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Итоги готовы · день {{ view.report.day }}</span>
+    <strong>Можно открывать следующее утро</strong>
+    <p>
+      Касса {{ view.report.end_cash|money }} ₽ перейдёт в день {{ view.next_day }}.
+      Автоматические промо снимаются, развитие и правила автоматизации
+      сработают сразу.
+    </p>
+  </div>
+  <form method="post" action="/day/next">
+    <button class="btn" type="submit">Следующий день →</button>
+  </form>
+</section>
+{% elif view.shell.phase == 'morning' %}
+<section class="action-banner is-neutral" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Последний отчёт</span>
+    <strong>Сейчас идёт день {{ view.shell.day }}</strong>
+    <p>
+      Это итог последнего закрытого дня. Вернитесь на дашборд, чтобы
+      управлять полками текущего утра.
+    </p>
+  </div>
+  <a class="btn" href="/">К текущему дню</a>
+</section>
+{% else %}
+<section class="action-banner is-neutral" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Архив</span>
+    <strong>Отчёт за прошедший день</strong>
+    <p>Текущий день уже закрыт — откройте его итоги или перейдите к следующему утру.</p>
+  </div>
+  <a class="btn" href="/report">Текущий отчёт</a>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Итоги дня">
+  <article class="kpi-card">
+    <span class="kpi-label">Выручка</span>
+    <strong class="kpi-value">{{ view.report.revenue|money }} ₽</strong>
+    <span class="kpi-note">Себестоимость {{ view.report.cogs|money }} ₽ · продано {{ view.report.sold_units }} ед.</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Валовая прибыль</span>
+    <strong class="kpi-value">{{ view.report.gross_profit|money }} ₽</strong>
+    <span class="kpi-note">Выручка минус себестоимость проданного</span>
+  </article>
+
+  <article class="kpi-card {% if view.report.net_profit < 0 %}is-alert{% else %}is-good{% endif %}">
+    <span class="kpi-label">Чистая прибыль</span>
+    <strong class="kpi-value {% if view.report.net_profit < 0 %}negative{% endif %}">
+      {{ view.report.net_profit|signed_money }} ₽
+    </strong>
+    <span class="kpi-note">Валовая прибыль минус аренда {{ view.report.rent|money }} ₽</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="kpi-label">Касса в конце</span>
+    <strong class="kpi-value">{{ view.report.end_cash|money }} ₽</strong>
+    <span class="kpi-note">На старте {{ view.report.start_cash|money }} ₽ · закупки {{ view.report.purchases_cost|money }} ₽</span>
+  </article>
+</section>
+
+<div class="dashboard-grid">
+  <div class="dashboard-main">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Сверка</span>
+          <h2>Как сложились деньги</h2>
+          <p class="panel-sub">Касса и прибыль считаются по разным формулам</p>
+        </div>
+      </header>
+
+      <div class="panel-body">
+        <div class="report-columns">
+          <div>
+            <h3 class="report-subhead">Движение кассы</h3>
+            <dl class="money-flow">
+              <div>
+                <dt>Касса на старте</dt>
+                <dd>{{ view.report.start_cash|money }} ₽</dd>
+              </div>
+              <div class="is-minus">
+                <dt>Закупки товара</dt>
+                <dd>
+                  {% if view.report.purchases_cost > 0 %}−{{ view.report.purchases_cost|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-plus">
+                <dt>Выручка от продаж</dt>
+                <dd>
+                  {% if view.report.revenue > 0 %}+{{ view.report.revenue|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-minus">
+                <dt>Аренда</dt>
+                <dd>
+                  {% if view.report.rent > 0 %}−{{ view.report.rent|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-total">
+                <dt>Касса в конце</dt>
+                <dd>{{ view.report.end_cash|money }} ₽</dd>
+              </div>
+            </dl>
+            <p class="hint">
+              Закупки списаны с кассы в момент покупки, поэтому в прибыли
+              повторно не вычитаются.
+            </p>
+          </div>
+
+          <div>
+            <h3 class="report-subhead">Прибыль дня</h3>
+            <dl class="money-flow">
+              <div>
+                <dt>Выручка</dt>
+                <dd>{{ view.report.revenue|money }} ₽</dd>
+              </div>
+              <div class="is-minus">
+                <dt>Себестоимость проданного</dt>
+                <dd>
+                  {% if view.report.cogs > 0 %}−{{ view.report.cogs|money }} ₽{% else %}0 ₽{% endif %}
+                </dd>
+              </div>
+              <div class="is-total">
+                <dt>Валовая прибыль</dt>
+                <dd>{{ view.report.gross_profit|money }} ₽</dd>
+              </div>
+              <div class="is-minus">
+                <dt>Аренда</dt>
+                <dd>−{{ view.report.rent|money }} ₽</dd>
+              </div>
+              <div class="is-total">
+                <dt>Чистая прибыль</dt>
+                <dd class="{% if view.report.net_profit < 0 %}negative{% else %}positive{% endif %}">
+                  {{ view.report.net_profit|signed_money }} ₽
+                </dd>
+              </div>
+            </dl>
+            <p class="hint">
+              Валовая = выручка − себестоимость. Чистая = валовая − аренда.
+              Остаток на полках — это запас, а не расход дня.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="panel-foot">
+        Формулы сходятся с записями дня: касса в конце равна кассе игры,
+        а строки продаж ниже дают те же выручку, себестоимость и прибыль.
+      </footer>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Продажи</span>
+          <h2>Полки и спрос</h2>
+          <p class="panel-sub">По точкам и товарам · прогноз, спрос, продано и упущено</p>
+        </div>
+        <span class="badge badge-neutral">{{ view.report.forecast_units }} ед. прогноза</span>
+      </header>
+
+      <div class="table-wrap">
+        <table class="assortment report-table">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              <th class="num">Цена</th>
+              <th class="num">Прогноз</th>
+              <th class="num">Спрос</th>
+              <th class="num">Продано</th>
+              <th class="num">Упущено</th>
+              <th class="num">Выручка</th>
+              <th class="num">Маржа</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in view.lines %}
+            <tr{% if line.lost_units > 0 %} class="row-low"{% endif %}>
+              <td>
+                <span class="product">
+                  <strong>{{ line.name }}</strong>
+                  <small>{{ line.store_name }} · {{ line.sku }}</small>
+                </span>
+              </td>
+              <td class="num">{{ line.price|money }} ₽</td>
+              <td class="num">{{ line.forecast_units }}</td>
+              <td class="num">{{ line.demand_units }}</td>
+              <td class="num"><strong>{{ line.sold_units }}</strong> <small>{{ line.unit }}</small></td>
+              <td class="num {% if line.lost_units > 0 %}negative{% endif %}">{{ line.lost_units }}</td>
+              <td class="num">{{ line.revenue|money }} ₽</td>
+              <td class="num">{{ line.gross_profit|signed_money }} ₽</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td>Итого</td>
+              <td></td>
+              <td class="num">{{ view.report.forecast_units }}</td>
+              <td class="num">{{ view.report.demand_units }}</td>
+              <td class="num">{{ view.report.sold_units }} ед.</td>
+              <td class="num">{{ view.report.lost_units }}</td>
+              <td class="num">{{ view.report.revenue|money }} ₽</td>
+              <td class="num">{{ view.report.gross_profit|money }} ₽</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <footer class="panel-foot">
+        Прогноз — ожидание утра. Спрос — сколько покупателей пришло бы без
+        ограничения остатка. Упущенные продажи показывают, где полки были пусты.
+      </footer>
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Контекст</span>
+          <h2>День в цифрах</h2>
+        </div>
+      </header>
+      <div class="panel-body">
+        <dl class="facts">
+          <div>
+            <dt>Сезон</dt>
+            <dd>{{ view.report.season_label }}</dd>
+          </div>
+          <div>
+            <dt>Множитель</dt>
+            <dd>×{{ '%g'|format(view.report.season_factor)|replace('.', ',') }}</dd>
+          </div>
+          <div>
+            <dt>Прогноз спроса</dt>
+            <dd>{{ view.report.forecast_units }} ед.</dd>
+          </div>
+          <div>
+            <dt>Фактический спрос</dt>
+            <dd>{{ view.report.demand_units }} ед.</dd>
+          </div>
+          <div>
+            <dt>Продано</dt>
+            <dd>{{ view.report.sold_units }} ед.</dd>
+          </div>
+          <div>
+            <dt>Упущено</dt>
+            <dd class="{% if view.report.lost_units > 0 %}negative{% endif %}">
+              {{ view.report.lost_units }} ед.
+            </dd>
+          </div>
+          <div>
+            <dt>Потерянная выручка</dt>
+            <dd class="{% if view.report.lost_revenue > 0 %}negative{% endif %}">
+              {{ view.report.lost_revenue|money }} ₽
+            </dd>
+          </div>
+          <div>
+            <dt>Закупки дня</dt>
+            <dd>{{ view.report.purchases_cost|money }} ₽</dd>
+          </div>
+          <div>
+            <dt>Аренда</dt>
+            <dd>{{ view.report.rent|money }} ₽</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Дальше</span>
+          <h2>Следующий шаг</h2>
+        </div>
+      </header>
+      <div class="panel-body">
+        {% if view.can_start_next %}
+        <p class="hint">
+          Новое утро начнётся с кассой {{ view.report.end_cash|money }} ₽.
+          Полки, цены и ручные промо сохранятся.
+        </p>
+        <form method="post" action="/day/next">
+          <button class="btn btn-wide" type="submit">Открыть день {{ view.next_day }} →</button>
+        </form>
+        {% elif view.shell.phase == 'morning' %}
+        <p class="hint">
+          Управление полками уже открыто для дня {{ view.shell.day }}.
+        </p>
+        <a class="btn btn-wide" href="/">На утренний дашборд →</a>
+        {% else %}
+        <p class="hint">Текущий день закрыт — посмотрите его итоги или откройте новое утро.</p>
+        <a class="btn btn-wide" href="/report">Текущий отчёт →</a>
+        {% endif %}
+      </div>
+    </section>
+  </aside>
+</div>
+
+{% else %}
+
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">Отчёт</p>
+    <h1>Закрытых дней пока нет</h1>
+    <p class="lead">
+      Первый отчёт появится вечером, когда вы закроете текущий день.
+      До этого на дашборде можно закупить товар, настроить цены и промо.
+    </p>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-body">
+    <p class="empty-note">
+      Здесь будут выручка, себестоимость, аренда, чистая прибыль и строки
+      продаж по каждой полке.
+    </p>
+    <a class="btn" href="/">На дашборд →</a>
+  </div>
+</section>
+
+{% endif %}
+{% endblock %}

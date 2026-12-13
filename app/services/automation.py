@@ -102,86 +102,91 @@ def run_automation(db_path: str | Path | None = None) -> AutomationResult:
 
     with connection(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
-        game, day_row, stores = _load_morning(conn)
-        day = int(day_row["day"])
-        cash_before = int(game["cash"])
-        rent = sum(int(store["rent_per_day"]) for store in stores)
-        order_enabled = int(game["auto_order_enabled"]) == 1
-        promo_enabled = int(game["auto_promo_enabled"]) == 1
-        budget = max(0, cash_before - rent)
+        return run_automation_locked(conn)
 
-        if not order_enabled and not promo_enabled:
-            return AutomationResult(
-                day=day,
-                order_enabled=False,
-                promo_enabled=False,
-                cash_before=cash_before,
-                cash_after=cash_before,
-                rent=rent,
-                budget=budget,
-                orders_total=0,
-                orders=(),
-                skipped_orders=(),
-                promos=(),
-            )
 
-        listings = _load_listings(conn)
-        purchases_cost = _purchases_cost(conn, day)
-        expected_cash = int(day_row["start_cash"]) - purchases_cost
-        if cash_before != expected_cash:
-            raise AutomationStateError(
-                f"cash mismatch before day {day}: game has {cash_before}, "
-                f"start cash minus purchases is {expected_cash}"
-            )
+def run_automation_locked(conn: sqlite3.Connection) -> AutomationResult:
+    """Run enabled morning rules inside an existing immediate transaction."""
+    game, day_row, stores = _load_morning(conn)
+    day = int(day_row["day"])
+    cash_before = int(game["cash"])
+    rent = sum(int(store["rent_per_day"]) for store in stores)
+    order_enabled = int(game["auto_order_enabled"]) == 1
+    promo_enabled = int(game["auto_promo_enabled"]) == 1
+    budget = max(0, cash_before - rent)
 
-        plan = plan_automation(
-            listings,
-            season_factor=float(day_row["season_factor"]),
-            order_enabled=order_enabled,
-            target_days=float(game["auto_order_target_days"]),
-            budget=budget,
-            promo_enabled=promo_enabled,
-            promo_discount=int(game["auto_promo_discount"]),
-            promo_trigger_days=float(game["auto_promo_trigger_days"]),
-        )
-        if plan.total_cost > budget:
-            raise AutomationStateError("automation plan exceeds the available budget")
-
-        order_results, skipped = _apply_orders(
-            conn,
-            day=day,
-            plan_orders=plan.orders,
-            target_days=float(game["auto_order_target_days"]),
-            store_names={int(store["id"]): str(store["name"]) for store in stores},
-        )
-        if order_results:
-            _write_order_money(conn, day, plan.total_cost)
-
-        promo_results = _apply_promos(
-            conn,
-            day=day,
-            plan_promos=plan.promos,
-            trigger_days=float(game["auto_promo_trigger_days"]),
-            store_names={int(store["id"]): str(store["name"]) for store in stores},
-        )
-        if order_results or promo_results:
-            conn.execute(
-                "UPDATE game SET updated_at = datetime('now') WHERE id = 1"
-            )
-
+    if not order_enabled and not promo_enabled:
         return AutomationResult(
             day=day,
-            order_enabled=order_enabled,
-            promo_enabled=promo_enabled,
+            order_enabled=False,
+            promo_enabled=False,
             cash_before=cash_before,
-            cash_after=cash_before - plan.total_cost,
+            cash_after=cash_before,
             rent=rent,
             budget=budget,
-            orders_total=plan.total_cost,
-            orders=tuple(order_results),
-            skipped_orders=tuple(skipped),
-            promos=tuple(promo_results),
+            orders_total=0,
+            orders=(),
+            skipped_orders=(),
+            promos=(),
         )
+
+    listings = _load_listings(conn)
+    purchases_cost = _purchases_cost(conn, day)
+    expected_cash = int(day_row["start_cash"]) - purchases_cost
+    if cash_before != expected_cash:
+        raise AutomationStateError(
+            f"cash mismatch before day {day}: game has {cash_before}, "
+            f"start cash minus purchases is {expected_cash}"
+        )
+
+    plan = plan_automation(
+        listings,
+        season_factor=float(day_row["season_factor"]),
+        order_enabled=order_enabled,
+        target_days=float(game["auto_order_target_days"]),
+        budget=budget,
+        promo_enabled=promo_enabled,
+        promo_discount=int(game["auto_promo_discount"]),
+        promo_trigger_days=float(game["auto_promo_trigger_days"]),
+    )
+    if plan.total_cost > budget:
+        raise AutomationStateError("automation plan exceeds the available budget")
+
+    order_results, skipped = _apply_orders(
+        conn,
+        day=day,
+        plan_orders=plan.orders,
+        target_days=float(game["auto_order_target_days"]),
+        store_names={int(store["id"]): str(store["name"]) for store in stores},
+    )
+    if order_results:
+        _write_order_money(conn, day, plan.total_cost)
+
+    promo_results = _apply_promos(
+        conn,
+        day=day,
+        plan_promos=plan.promos,
+        trigger_days=float(game["auto_promo_trigger_days"]),
+        store_names={int(store["id"]): str(store["name"]) for store in stores},
+    )
+    if order_results or promo_results:
+        conn.execute(
+            "UPDATE game SET updated_at = datetime('now') WHERE id = 1"
+        )
+
+    return AutomationResult(
+        day=day,
+        order_enabled=order_enabled,
+        promo_enabled=promo_enabled,
+        cash_before=cash_before,
+        cash_after=cash_before - plan.total_cost,
+        rent=rent,
+        budget=budget,
+        orders_total=plan.total_cost,
+        orders=tuple(order_results),
+        skipped_orders=tuple(skipped),
+        promos=tuple(promo_results),
+    )
 
 
 def _load_morning(
