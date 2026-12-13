@@ -34,7 +34,7 @@
       {% endif %}
     </span>
     <div class="head-card-foot">
-      <span>Доступно после аренды</span>
+      <span>Доступно после аренды и резерва</span>
       <span>{{ view.budget|money }} ₽</span>
     </div>
   </aside>
@@ -92,9 +92,9 @@
   </article>
 
   <article class="kpi-card">
-    <span class="kpi-label">Свободно после аренды</span>
+    <span class="kpi-label">Свободно после резервов</span>
     <strong class="kpi-value">{{ view.budget|money }} ₽</strong>
-    <span class="kpi-note">Бюджет автозаказа на следующее утро</span>
+    <span class="kpi-note">Бюджет автозаказа: аренда {{ view.rent|money }} ₽ + резерв кассы {{ view.cash_reserve|money }} ₽</span>
   </article>
 </section>
 
@@ -142,10 +142,46 @@
           >
         </label>
 
+        <div class="automation-field-row">
+          <label class="automation-field">
+            <span>Область автозаказа: точка</span>
+            <select class="field" name="order_store_id" {% if not view.can_edit %}disabled{% endif %}>
+              <option value="">Все точки</option>
+              {% for store in view.stores %}
+              <option value="{{ store.id }}"{% if view.settings.order_store_id == store.id %} selected{% endif %}>{{ store.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="automation-field">
+            <span>Область автозаказа: товар</span>
+            <select class="field" name="order_product_id" {% if not view.can_edit %}disabled{% endif %}>
+              <option value="">Все товары</option>
+              {% for product in view.products %}
+              <option value="{{ product.id }}"{% if view.settings.order_product_id == product.id %} selected{% endif %}>{{ product.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
+        <label class="automation-field">
+          <span>Резерв кассы, ₽</span>
+          <input
+            class="field"
+            type="number"
+            name="cash_reserve"
+            min="0"
+            step="1"
+            value="{{ view.cash_reserve }}"
+            {% if not view.can_edit %}disabled{% endif %}
+          >
+        </label>
+
         <p class="automation-note">
           Система прогнозирует спрос так, будто полка не пустая, умножает его
           на цель и покупает разницу. Закупка не может увести кассу ниже
-          аренды; если бюджета не хватило, в журнале появится объяснение.
+          аренды и резерва кассы; полки вне области автозаказа не докупаются,
+          а причина пропуска пишется в журнал.
         </p>
       </div>
     </section>
@@ -203,10 +239,33 @@
           </label>
         </div>
 
+        <div class="automation-field-row">
+          <label class="automation-field">
+            <span>Область автопромо: точка</span>
+            <select class="field" name="promo_store_id" {% if not view.can_edit %}disabled{% endif %}>
+              <option value="">Все точки</option>
+              {% for store in view.stores %}
+              <option value="{{ store.id }}"{% if view.settings.promo_store_id == store.id %} selected{% endif %}>{{ store.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <label class="automation-field">
+            <span>Область автопромо: товар</span>
+            <select class="field" name="promo_product_id" {% if not view.can_edit %}disabled{% endif %}>
+              <option value="">Все товары</option>
+              {% for product in view.products %}
+              <option value="{{ product.id }}"{% if view.settings.promo_product_id == product.id %} selected{% endif %}>{{ product.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
         <p class="automation-note">
           Если запаса хватает больше чем на указанный порог, а промо ещё нет,
           система поставит скидку на один день. Ручное промо важнее
-          автоматического; скидка ниже себестоимости не ставится.
+          автоматического; скидка ниже себестоимости не ставится. Полки вне
+          области автопромо пропускаются с записью в журнале.
         </p>
       </div>
     </section>

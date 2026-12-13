@@ -40,6 +40,37 @@ class AutomationListing:
 
 
 @dataclass(frozen=True)
+class AutomationScope:
+    """Optional store/product restriction for one automation rule.
+
+    A ``None`` side matches every store or product, so the empty scope is
+    the historical behaviour for all shelves.
+    """
+
+    store_id: int | None = None
+    product_id: int | None = None
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("store_id", self.store_id),
+            ("product_id", self.product_id),
+        ):
+            if value is None:
+                continue
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"scope {name} must be a positive integer or None")
+
+    @property
+    def is_unrestricted(self) -> bool:
+        return self.store_id is None and self.product_id is None
+
+    def matches(self, listing: AutomationListing) -> bool:
+        if self.store_id is not None and listing.store_id != self.store_id:
+            return False
+        return self.product_id is None or listing.product_id == self.product_id
+
+
+@dataclass(frozen=True)
 class OrderPlan:
     """How many units to buy for one listing and why."""
 
@@ -139,18 +170,22 @@ def plan_orders(
     season_factor: float,
     target_days: float,
     budget: int,
+    scope: AutomationScope | None = None,
 ) -> tuple[OrderPlan, ...]:
     """Plan purchases up to the target coverage, spending at most ``budget``.
 
     Listings are processed in the order supplied by the caller. A listing
     whose budget is exhausted is still returned with ``qty == 0`` so the
-    service can explain the skip.
+    service can explain the skip. Listings outside ``scope`` are not planned.
     """
+    active_scope = scope if scope is not None else AutomationScope()
     days = _rule_days(target_days, "target days")
     remaining = _whole(budget, "budget")
     plans: list[OrderPlan] = []
 
     for listing in listings:
+        if not active_scope.matches(listing):
+            continue
         stock_before = _whole(listing.stock_qty, "stock")
         unit_cost = _whole(listing.cost, "cost")
         forecast = planning_forecast(
@@ -192,19 +227,24 @@ def plan_promos(
     season_factor: float,
     trigger_days: float,
     discount: int,
+    scope: AutomationScope | None = None,
 ) -> tuple[PromoPlan, ...]:
     """Plan discounts for stock that would last longer than the threshold.
 
     A listing with any existing promo is left alone: manual discounts have
     priority, and an already applied automatic promo makes a repeated morning
-    run idempotent. Promos that would sell below cost are skipped.
+    run idempotent. Promos that would sell below cost are skipped. Listings
+    outside ``scope`` are not planned.
     """
+    active_scope = scope if scope is not None else AutomationScope()
     threshold = _rule_days(trigger_days, "promo trigger days")
     if discount not in (5, 10, 15):
         raise ValueError("promo discount must be 5, 10, or 15")
     plans: list[PromoPlan] = []
 
     for listing in listings:
+        if not active_scope.matches(listing):
+            continue
         if listing.promo_discount != 0:
             continue
 
@@ -248,6 +288,8 @@ def plan_automation(
     promo_enabled: bool,
     promo_discount: int,
     promo_trigger_days: float,
+    order_scope: AutomationScope | None = None,
+    promo_scope: AutomationScope | None = None,
 ) -> AutomationPlan:
     """Run enabled rules in order, using post-order stock for promo checks."""
     season = season_multiplier(season_factor)
@@ -259,6 +301,7 @@ def plan_automation(
             season_factor=season,
             target_days=target_days,
             budget=budget,
+            scope=order_scope,
         )
         if order_enabled
         else ()
@@ -282,6 +325,7 @@ def plan_automation(
             season_factor=season,
             trigger_days=promo_trigger_days,
             discount=promo_discount,
+            scope=promo_scope,
         )
     else:
         promos = ()

@@ -686,3 +686,117 @@ def test_failed_event_insert_rolls_back_purchases(
         run_automation(demo_db)
 
     assert snapshot(demo_db) == before
+
+
+def test_auto_order_scope_orders_only_the_chosen_product(
+    demo_db: Path,
+) -> None:
+    only_products(demo_db, "BREAD", "MILK")
+    set_stock(demo_db, "BREAD", 0)
+    set_stock(demo_db, "MILK", 0)
+    enable_order(demo_db)
+    bread_id = product_id(demo_db, "BREAD")
+    with connection(demo_db) as conn:
+        conn.execute(
+            "UPDATE game SET auto_order_product_id = ? WHERE id = 1",
+            (bread_id,),
+        )
+
+    result = run_automation(demo_db)
+    second = run_automation(demo_db)
+
+    assert [order.product_id for order in result.orders] == [bread_id]
+    scope_skipped = [
+        item
+        for item in result.skipped_orders
+        if item.reason == "вне области автозаказа"
+    ]
+    assert [item.product_id for item in scope_skipped] == [
+        product_id(demo_db, "MILK")
+    ]
+    assert scope_skipped[0].needed_qty > 0
+    assert second.orders == ()
+
+    with connection(demo_db) as conn:
+        purchases = fetch_all(
+            conn,
+            "SELECT product_id FROM purchases WHERE day = 4 AND source = 'auto'",
+        )
+        events = fetch_all(
+            conn,
+            "SELECT title, detail FROM events WHERE day = 4 AND kind = 'system' "
+            "AND title = 'Автозаказ пропущен вне области'",
+        )
+    assert [int(row["product_id"]) for row in purchases] == [bread_id]
+    assert len(events) == 1
+    assert "Молоко" in events[0]["detail"]
+
+
+def test_auto_order_respects_cash_reserve(demo_db: Path) -> None:
+    only_products(demo_db, "BREAD")
+    set_stock(demo_db, "BREAD", 0)
+    enable_order(demo_db)
+    with connection(demo_db) as conn:
+        conn.execute(
+            "UPDATE game SET cash = 500, auto_cash_reserve = 200 WHERE id = 1"
+        )
+        conn.execute(
+            "UPDATE days SET start_cash = 500, purchases_cost = 0 WHERE day = 4"
+        )
+
+    result = run_automation(demo_db)
+
+    assert result.cash_reserve == 200
+    assert result.rent == 150
+    assert result.budget == 150
+    assert result.orders_total == 140
+    assert result.cash_after == 360
+    assert result.orders[0].budget_limited is True
+
+
+def test_auto_promo_scope_skips_other_products_with_reason(
+    demo_db: Path,
+) -> None:
+    only_products(demo_db, "NAPKIN", "CHOC")
+    set_stock(demo_db, "NAPKIN", 100)
+    set_stock(demo_db, "CHOC", 100)
+    enable_promo(demo_db, discount=10, trigger_days=3.0)
+    napkin_id = product_id(demo_db, "NAPKIN")
+    with connection(demo_db) as conn:
+        conn.execute(
+            "UPDATE game SET auto_promo_product_id = ? WHERE id = 1",
+            (napkin_id,),
+        )
+        conn.execute(
+            """
+            UPDATE listings SET promo_discount = 0, promo_source = NULL
+            WHERE product_id = (SELECT id FROM products WHERE sku = 'CHOC')
+            """
+        )
+
+    result = run_automation(demo_db)
+
+    assert [promo.product_id for promo in result.promos] == [napkin_id]
+    assert [item.product_id for item in result.skipped_promos] == [
+        product_id(demo_db, "CHOC")
+    ]
+    assert result.skipped_promos[0].reason == "вне области автопромо"
+
+    with connection(demo_db) as conn:
+        events = fetch_all(
+            conn,
+            "SELECT title FROM events WHERE day = 4 AND kind = 'system' "
+            "AND title = 'Автопромо пропущено вне области'",
+        )
+        choc = fetch_one(
+            conn,
+            """
+            SELECT l.promo_discount, l.promo_source
+            FROM listings AS l
+            JOIN products AS p ON p.id = l.product_id
+            WHERE p.sku = 'CHOC'
+            """,
+        )
+    assert len(events) == 1
+    assert choc is not None
+    assert (choc["promo_discount"], choc["promo_source"]) == (0, None)

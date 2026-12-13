@@ -179,6 +179,39 @@ def test_auto_order_supplies_a_live_buyer_at_an_empty_shelf(
     assert journal.totals.matches is True
 
 
+def test_live_auto_supply_respects_order_scope(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE listings SET stock_qty = 0")
+        conn.execute(
+            """
+            UPDATE game
+            SET auto_order_enabled = 1, auto_order_target_days = 2.0,
+                auto_order_product_id =
+                    (SELECT id FROM products WHERE sku = 'WATER')
+            WHERE id = 1
+            """
+        )
+
+    for _ in range(300):
+        result = arrive_buyer(demo_db)
+        if result.auto_order_qty > 0:
+            assert result.sku == "WATER"
+        if result.status == "exhausted":
+            break
+
+    with connection(demo_db) as conn:
+        purchases = fetch_all(
+            conn,
+            "SELECT product_id FROM purchases WHERE day = 4 AND source = 'auto'",
+        )
+        water = fetch_one(
+            conn, "SELECT id FROM products WHERE sku = 'WATER'"
+        )
+    assert water is not None
+    assert purchases
+    assert {int(row["product_id"]) for row in purchases} == {int(water["id"])}
+
+
 def test_close_without_live_buyers_writes_sale_events(demo_db: Path) -> None:
     report = close_day(demo_db)
     sales = load_journal(demo_db, kind="sale")

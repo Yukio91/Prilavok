@@ -4,6 +4,7 @@ import pytest
 
 from app.domain.automation import (
     AutomationListing,
+    AutomationScope,
     plan_automation,
     plan_orders,
     plan_promos,
@@ -54,6 +55,54 @@ def test_plan_orders_buys_up_to_target_coverage() -> None:
     assert order.unit_cost == 40
     assert order.total_cost == 600
     assert order.budget_limited is False
+
+
+def test_plan_orders_respects_store_and_product_scope() -> None:
+    listings = [
+        listing(store_id=1, product_id=1, stock_qty=0),
+        listing(store_id=2, product_id=1, stock_qty=0),
+        listing(store_id=1, product_id=2, stock_qty=0),
+    ]
+
+    by_product = plan_orders(
+        listings,
+        season_factor=1.0,
+        target_days=2.0,
+        budget=10_000,
+        scope=AutomationScope(product_id=2),
+    )
+    by_store = plan_orders(
+        listings,
+        season_factor=1.0,
+        target_days=2.0,
+        budget=10_000,
+        scope=AutomationScope(store_id=2),
+    )
+
+    assert [(p.listing.store_id, p.listing.product_id) for p in by_product] == [(1, 2)]
+    assert [(p.listing.store_id, p.listing.product_id) for p in by_store] == [(2, 1)]
+
+
+def test_plan_promos_respects_scope() -> None:
+    listings = [
+        listing(store_id=1, product_id=1, stock_qty=100),
+        listing(store_id=1, product_id=2, stock_qty=100),
+    ]
+
+    plans = plan_promos(
+        listings,
+        season_factor=1.0,
+        trigger_days=3.0,
+        discount=10,
+        scope=AutomationScope(product_id=2),
+    )
+
+    assert [p.listing.product_id for p in plans] == [2]
+
+
+def test_scope_rejects_non_positive_ids() -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        AutomationScope(store_id=0)
 
 
 def test_plan_orders_skips_a_filled_shelf() -> None:

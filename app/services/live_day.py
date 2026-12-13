@@ -261,12 +261,23 @@ def arrive_buyer(db_path: str | Path | None = None) -> LiveBuyerResult:
         auto_qty = 0
         auto_cost = 0
 
-        if stock <= 0 and int(game["auto_order_enabled"]) == 1 and chosen.cost > 0:
+        if (
+            stock <= 0
+            and int(game["auto_order_enabled"]) == 1
+            and chosen.cost > 0
+            and _live_order_scope_matches(game, chosen)
+        ):
             forecast_units = snapshot[(chosen.store_id, chosen.product_id)][0]
             desired = math.ceil(
                 forecast_units * float(game["auto_order_target_days"])
             )
-            budget = max(0, cash - rent)
+            reserve = (
+                int(game["auto_cash_reserve"])
+                if "auto_cash_reserve" in game.keys()
+                and game["auto_cash_reserve"] is not None
+                else 0
+            )
+            budget = max(0, cash - rent - reserve)
             auto_qty = min(max(0, desired - stock), budget // int(chosen.cost))
             if auto_qty > 0:
                 auto_cost = auto_qty * int(chosen.cost)
@@ -435,6 +446,22 @@ def arrive_buyer(db_path: str | Path | None = None) -> LiveBuyerResult:
             remaining_total=updated.remaining_total,
             detail=detail,
         )
+
+
+def _live_order_scope_matches(game: sqlite3.Row, chosen: ListingInput) -> bool:
+    """Check the live auto-supply against the configured order scope."""
+    keys = set(game.keys())
+
+    def optional(name: str) -> int | None:
+        if name not in keys or game[name] is None:
+            return None
+        return int(game[name])
+
+    store_id = optional("auto_order_store_id")
+    product_id = optional("auto_order_product_id")
+    if store_id is not None and chosen.store_id != store_id:
+        return False
+    return product_id is None or chosen.product_id == product_id
 
 
 def _store_name(conn: sqlite3.Connection, store_id: int) -> str:
