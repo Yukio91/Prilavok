@@ -11,6 +11,7 @@ from app.seed_demo import ensure_demo_seed
 from app.services.dashboard import load_dashboard
 from app.services.day import close_day, get_day_report
 from app.services.day_cycle import start_next_day
+from app.services.management import load_management, purchase
 from app.services.owner import (
     OwnerInputError,
     OwnerStateError,
@@ -150,6 +151,23 @@ def test_report_reconciles_cash_with_a_withdrawal(demo_db: Path) -> None:
     assert earlier.report is not None
     assert earlier.report.withdrawn == 0
     assert earlier.owner_total == 0
+
+
+def test_purchase_after_withdrawal_keeps_cash_reconciled(demo_db: Path) -> None:
+    withdraw(5_000, demo_db)
+    bread = next(row for row in load_management(demo_db).rows if row.sku == "BREAD")
+
+    action = purchase(demo_db, bread.listing_id, 2)
+
+    assert action.cash_after == 14_873
+    report = close_day(demo_db)
+    assert report.purchases_cost == 56
+    assert report.withdrawn == 5_000
+    assert report.end_cash == report.start_cash - 56 - 5_000 + report.revenue - report.rent
+
+    with connection(demo_db) as conn:
+        game = fetch_one(conn, "SELECT cash FROM game WHERE id = 1")
+    assert game is not None and game["cash"] == report.end_cash
 
 
 def test_withdrawal_is_carried_into_the_next_morning(demo_db: Path) -> None:
