@@ -25,3 +25,4 @@
 | T13 | feat/T13-day-cycle | 01a4194 | ses_d91ee1c63ffeiz7VMCXR9Bkaob | approved | APPROVE | 2026-12-13 |
 | T20 | feat/T20-owner-money | 0836e3f | ses_d91d0866dffe3A5dWCQOthsHGd | approved | APPROVE | 2026-12-13 |
 | T14 | feat/T14-model | afe7e38 | ses_d91b20f7dffetPl42yK356u6hE | approved | APPROVE | 2026-12-13 |
+| T15 | feat/T15-journal | 084aa33 | ses_d917c081affercGDAxn7BWbLHO | pending | — | 2026-12-13 |
