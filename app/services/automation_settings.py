@@ -13,7 +13,7 @@ from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
 MIN_RULE_DAYS = 0.5
 MAX_RULE_DAYS = 30.0
 DISCOUNTS = (5, 10, 15)
-EVENT_LIMIT = 8
+EVENT_LIMIT = 12
 
 RUN_KIND_LABELS = {
     "automation": "Настройка",
@@ -252,7 +252,8 @@ def _load_runs(
         "kind = 'automation' "
         "OR (kind = 'purchase' AND title LIKE 'Автозаказ:%') "
         "OR (kind = 'promo' AND title LIKE 'Автопромо%') "
-        "OR (kind = 'system' AND title LIKE 'Автоматизация дня%')"
+        "OR (kind = 'system' AND title LIKE 'Автоматизация дня%') "
+        "OR (kind = 'system' AND title LIKE 'Автозаказ ограничен%')"
     )
     total_row = fetch_one(
         conn,
@@ -274,7 +275,7 @@ def _load_runs(
             id=int(row["id"]),
             day=int(row["day"]),
             kind=str(row["kind"]),
-            kind_label=RUN_KIND_LABELS.get(str(row["kind"]), str(row["kind"])),
+            kind_label=_run_kind_label(str(row["kind"]), str(row["title"])),
             title=str(row["title"]),
             detail=str(row["detail"]),
             amount=int(row["amount"]) if row["amount"] is not None else None,
@@ -287,6 +288,13 @@ def _load_runs(
 def _ru_number(value: float) -> str:
     """Format a rule value with a Russian decimal comma."""
     return f"{value:g}".replace(".", ",")
+
+
+def _run_kind_label(kind: str, title: str) -> str:
+    """Use a precise label for the budget-limit system event."""
+    if title.startswith("Автозаказ ограничен"):
+        return "Автозаказ"
+    return RUN_KIND_LABELS.get(kind, kind)
 
 
 def _parse_days(value: str | float, label: str) -> float:

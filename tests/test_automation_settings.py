@@ -305,3 +305,72 @@ def test_saved_rules_run_when_the_next_day_opens(demo_db: Path) -> None:
             "SELECT * FROM purchases WHERE day = 5 AND source = 'auto'",
         )
     assert auto_rows
+
+
+def test_automation_event_is_labelled_on_dashboard_and_management(
+    demo_db: Path,
+) -> None:
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        saved = client.post(
+            "/automation",
+            data={
+                "order_enabled": "on",
+                "order_target_days": "2.5",
+                "promo_discount": "10",
+                "promo_trigger_days": "3",
+            },
+        )
+        dashboard = client.get("/")
+        management = client.get("/manage")
+
+    expected = '<span class="event-kind kind-automation">Автоматизация</span>'
+    assert saved.status_code == 200
+    assert expected in dashboard.text
+    assert expected in management.text
+
+
+def test_saved_promo_rule_runs_when_the_next_day_opens(demo_db: Path) -> None:
+    save_automation_settings(
+        demo_db,
+        order_enabled=True,
+        order_target_days="2",
+        promo_enabled=True,
+        promo_discount="10",
+        promo_trigger_days="0.5",
+    )
+    close_day(demo_db)
+    result = start_next_day(demo_db)
+
+    assert result.automation.promo_enabled is True
+    assert len(result.automation.promos) > 0
+
+    view = load_automation_settings(demo_db)
+    assert any(run.title.startswith("Автопромо ") for run in view.runs)
+
+    with connection(demo_db) as conn:
+        promo_rows = fetch_all(
+            conn,
+            "SELECT * FROM listings WHERE promo_source = 'auto' "
+            "AND promo_discount > 0",
+        )
+    assert promo_rows
+
+
+def test_budget_limited_order_is_listed_as_automation(demo_db: Path) -> None:
+    save_automation_settings(
+        demo_db,
+        order_enabled=True,
+        order_target_days="30",
+        promo_enabled=False,
+        promo_discount="10",
+        promo_trigger_days="3",
+    )
+    close_day(demo_db)
+    start_next_day(demo_db)
+
+    view = load_automation_settings(demo_db)
+    limited = [run for run in view.runs if "ограничен бюджетом" in run.title]
+    assert limited
+    assert limited[0].kind_label == "Автозаказ"
+
