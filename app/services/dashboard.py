@@ -20,6 +20,7 @@ from app.domain.progression import (
 )
 from app.formatting import format_money, format_ru_number
 from app.services.daily_events import DailyEventView, load_daily_event_locked
+from app.services.live_day import LiveDayView, load_live_day_locked
 from app.services.owner import OwnerView, load_owner_view
 from app.services.tutorial import TutorialView, load_tutorial_locked
 
@@ -41,6 +42,7 @@ EVENT_KIND_LABELS = {
     "event": "Событие",
     "goal": "Итог партии",
     "catalog": "Каталог",
+    "sale": "Продажа",
 }
 
 
@@ -224,6 +226,7 @@ class DashboardView:
     goal: GoalProgress | None = None
     pending_event: DailyEventView | None = None
     tutorial: TutorialView | None = None
+    live: LiveDayView | None = None
 
     @property
     def headline(self) -> str:
@@ -314,6 +317,7 @@ def load_dashboard(
             pending_only=True,
         )
         tutorial = load_tutorial_locked(conn)
+        live = load_live_day_locked(conn, int(game["day"]))
         rent = sum(int(store["rent_per_day"]) for store in stores)
         owner = load_owner_view(
             conn,
@@ -367,6 +371,7 @@ def load_dashboard(
         ),
         pending_event=pending_event,
         tutorial=tutorial,
+        live=live,
     )
 
 

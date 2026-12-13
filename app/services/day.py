@@ -13,7 +13,11 @@ from app.domain.simulation import DaySimulation, ListingInput, simulate_day
 from app.domain.truth import true_strengths
 from app.services.daily_events import load_daily_event_locked
 from app.services.goal import evaluate_goal_locked
-from app.services.ledger import investments_for_day
+from app.services.ledger import (
+    investments_for_day,
+    live_demand_snapshot,
+    live_served,
+)
 from app.services.owner import withdrawn_for_day
 
 
@@ -90,6 +94,8 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         day = int(day_row["day"])
         season_factor = float(day_row["season_factor"])
 
+        live_snapshot = live_demand_snapshot(conn, day)
+        served = live_served(conn, day)
         hidden = {
             listing.category: true_strengths(listing.category)
             for listing in listings
@@ -99,11 +105,14 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
             day=day,
             season_factor=season_factor,
             hidden_strengths=hidden,
+            demand_snapshot=live_snapshot or None,
+            already_served=served or None,
         )
 
         purchases_cost = _purchases_cost(conn, day)
         withdrawn = withdrawn_for_day(conn, day)
         investments = investments_for_day(conn, day)
+        live_revenue = sum(values[2] for values in served.values())
         if str(game["outcome"]) != "active":
             raise DayStateError(
                 "Партия завершена. Начните новую партию, чтобы играть дальше."
@@ -115,24 +124,26 @@ def close_day(db_path: str | Path | None = None) -> DayReport:
         rent = sum(int(store["rent_per_day"]) for store in stores)
         start_cash = int(day_row["start_cash"])
         game_cash = int(game["cash"])
-        expected_cash = start_cash - purchases_cost - investments - withdrawn
+        expected_cash = (
+            start_cash - purchases_cost - investments - withdrawn + live_revenue
+        )
         if game_cash != expected_cash:
             raise DayStateError(
                 f"cash mismatch before day {day}: game has {game_cash}, "
                 f"start cash minus purchases and withdrawals is {expected_cash}"
             )
 
-        end_cash = game_cash + simulation.totals.revenue - rent
+        end_cash = game_cash + (simulation.totals.revenue - live_revenue) - rent
         if end_cash < 0:
             raise DayBalanceError(
                 f"day {day} would end with negative cash: {end_cash}"
             )
 
-        _write_sales(conn, day, simulation)
+        _write_sales(conn, day, simulation, served=served)
         _write_weights(conn, day, simulation)
         _write_day(conn, day, simulation, purchases_cost, rent, end_cash)
         _write_game(conn, end_cash)
-        _write_events(conn, day, simulation, rent)
+        _write_events(conn, day, simulation, rent, served=served)
         evaluate_goal_locked(conn, at_close=True)
 
         return _build_report(
@@ -344,18 +355,30 @@ def _purchases_cost(conn: sqlite3.Connection, day: int) -> int:
     return 0 if row is None else int(row["total"])
 
 
-def _write_sales(conn: sqlite3.Connection, day: int, simulation: DaySimulation) -> None:
+def _write_sales(
+    conn: sqlite3.Connection,
+    day: int,
+    simulation: DaySimulation,
+    *,
+    served: dict[tuple[int, int], tuple[int, int, int]] | None = None,
+) -> None:
+    served = served or {}
     for line in simulation.lines:
+        served_sold = served.get(
+            (line.listing.store_id, line.listing.product_id),
+            (0, 0, 0),
+        )[0]
+        remaining_sold = line.sold_units - served_sold
         cursor = conn.execute(
             """
             UPDATE listings SET stock_qty = stock_qty - ?
             WHERE store_id = ? AND product_id = ? AND stock_qty >= ?
             """,
             (
-                line.sold_units,
+                remaining_sold,
                 line.listing.store_id,
                 line.listing.product_id,
-                line.sold_units,
+                remaining_sold,
             ),
         )
         if cursor.rowcount != 1:
@@ -487,9 +510,37 @@ def _write_events(
     day: int,
     simulation: DaySimulation,
     rent: int,
+    *,
+    served: dict[tuple[int, int], tuple[int, int, int]] | None = None,
 ) -> None:
     totals = simulation.totals
     net_profit = totals.gross_profit - rent
+    served = served or {}
+    for line in simulation.lines:
+        served_sold, served_lost, served_revenue = served.get(
+            (line.listing.store_id, line.listing.product_id),
+            (0, 0, 0),
+        )
+        remaining_demand = line.demand_units - served_sold - served_lost
+        if remaining_demand <= 0:
+            continue
+        remaining_sold = line.sold_units - served_sold
+        remaining_lost = remaining_demand - remaining_sold
+        remaining_revenue = line.revenue - served_revenue
+        _insert_event(
+            conn,
+            day=day,
+            kind="sale",
+            title=f"Продажа: {line.listing.name}",
+            detail=(
+                f"Продано {remaining_sold} из спроса {remaining_demand} · "
+                f"упущено {remaining_lost} · цена {line.effective_price} ₽ · "
+                f"сумма {remaining_revenue} ₽"
+            ),
+            store_id=line.listing.store_id,
+            product_id=line.listing.product_id,
+            amount=remaining_revenue,
+        )
     _insert_event(
         conn,
         day=day,
@@ -528,14 +579,16 @@ def _insert_event(
     kind: str,
     title: str,
     detail: str,
+    store_id: int | None = None,
+    product_id: int | None = None,
     amount: int | None = None,
 ) -> None:
     conn.execute(
         """
-        INSERT INTO events (day, kind, title, detail, amount)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO events (day, store_id, kind, title, detail, product_id, amount)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (day, kind, title, detail, amount),
+        (day, store_id, kind, title, detail, product_id, amount),
     )
 
 

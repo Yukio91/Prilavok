@@ -1,0 +1,97 @@
+<section class="panel live-panel" id="live-panel">
+  <header class="panel-head live-head">
+    <div>
+      <span class="card-kicker">Живая торговля · день {{ view.live.day }}</span>
+      <h2>Покупатели по одному</h2>
+      <p class="panel-sub">
+        {% if view.live.has_snapshot %}
+        Пришло {{ view.live.served_total }} из {{ view.live.demand_total }} ·
+        куплено {{ view.live.sold_total }} · ушло пустыми {{ view.live.lost_total }} ·
+        выручка {{ view.live.revenue_total|money }} ₽ ·
+        осталось {{ view.live.remaining_total }}
+        {% else %}
+        Первый покупатель зафиксирует снимок спроса дня и дальше пойдёт торговля
+        {% endif %}
+      </p>
+    </div>
+    <div class="live-controls">
+      <div class="live-speeds" role="group" aria-label="Скорость живой торговли">
+        <button class="btn-small btn-reset live-speed is-active" type="button" data-live-speed="0">Пауза</button>
+        <button class="btn-small btn-reset live-speed" type="button" data-live-speed="1">1x</button>
+        <button class="btn-small btn-reset live-speed" type="button" data-live-speed="3">3x</button>
+      </div>
+      <button
+        class="btn live-add"
+        type="button"
+        hx-post="/live/buyer"
+        hx-target="#live-panel"
+        hx-swap="outerHTML"
+        {% if view.shell.outcome != 'active' or view.shell.phase != 'morning' or view.pending_event %}disabled{% endif %}
+      >+1 покупатель</button>
+    </div>
+  </header>
+
+  <div class="panel-body live-body">
+    {% if live_error %}
+    <p class="live-error" role="alert">{{ live_error }}</p>
+    {% endif %}
+
+    {% if result and result.status == 'exhausted' %}
+    <div class="live-buyer-line is-exhausted">
+      <span class="live-avatar" aria-hidden="true">✓</span>
+      <p><strong>Покупатели дня закончились.</strong> Закройте день кнопкой выше — остатки досчитаются в вечерней симуляции.</p>
+    </div>
+    {% elif result %}
+    <div class="live-buyer-line {% if result.status == 'lost' %}is-lost{% endif %}">
+      <span class="live-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 30" width="24" height="30" focusable="false">
+          <circle cx="12" cy="8" r="6"></circle>
+          <rect x="5" y="15" width="14" height="15" rx="6"></rect>
+        </svg>
+      </span>
+      <p>
+        <strong>
+          {% if result.status == 'sold' %}
+          +{{ result.price|money }} ₽ · {{ result.product_name }} (−1 шт.)
+          {% else %}
+          Нет в наличии: {{ result.product_name }}
+          {% endif %}
+        </strong>
+        {{ result.detail }}
+        {% if result.auto_order_qty %}
+        Автопоставка: +{{ result.auto_order_qty }} ед.
+        {% endif %}
+      </p>
+    </div>
+    {% elif view.live.last %}
+    <div class="live-buyer-line {% if view.live.last.status == 'lost' %}is-lost{% endif %}">
+      <span class="live-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 30" width="24" height="30" focusable="false">
+          <circle cx="12" cy="8" r="6"></circle>
+          <rect x="5" y="15" width="14" height="15" rx="6"></rect>
+        </svg>
+      </span>
+      <p>
+        <strong>
+          {% if view.live.last.status == 'sold' %}
+          Последний: {{ view.live.last.product_name }} · +{{ view.live.last.revenue|money }} ₽
+          {% else %}
+          Последний ушёл пустым: {{ view.live.last.product_name }}
+          {% endif %}
+        </strong>
+        {{ view.live.last.store_name }} · цена {{ view.live.last.price|money }} ₽
+        {% if view.live.last.auto_order_qty %}· автопоставка +{{ view.live.last.auto_order_qty }} ед.{% endif %}
+      </p>
+    </div>
+    {% else %}
+    <p class="live-hint">
+      Нажмите «+1 покупатель» или включите 1x/3x: каждый покупатель реально
+      списывает остаток, начисляет кассу и пишет операцию в журнал.
+    </p>
+    {% endif %}
+
+    {% if view.pending_event %}
+    <p class="live-hint">Сначала выберите вариант утреннего события выше — потом придут покупатели.</p>
+    {% endif %}
+  </div>
+</section>

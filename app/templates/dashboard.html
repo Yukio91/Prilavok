@@ -375,6 +375,8 @@
   </svg>
 </section>
 
+{% include "_live_panel.html" %}
+
 <div class="dashboard-grid">
   <div class="dashboard-main">
     <section class="panel">
@@ -751,4 +753,30 @@
     </section>
   </aside>
 </div>
+
+<script>
+(function () {
+  let speed = 0;
+  let timer = null;
+  function schedule() {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+    if (speed > 0 && window.htmx) {
+      timer = setInterval(function () {
+        htmx.ajax("POST", "/live/buyer", { target: "#live-panel", swap: "outerHTML" });
+      }, speed === 3 ? 700 : 2000);
+    }
+  }
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-live-speed]");
+    if (!button) return;
+    speed = parseInt(button.getAttribute("data-live-speed") || "0", 10);
+    document.querySelectorAll("[data-live-speed]").forEach(function (item) {
+      item.classList.toggle("is-active", item === button);
+    });
+    schedule();
+  });
+  schedule();
+})();
+</script>
 {% endblock %}

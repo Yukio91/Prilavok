@@ -10,7 +10,7 @@ from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS, apply_discount, forecast_units
 from app.formatting import format_money
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
-from app.services.ledger import investments_for_day
+from app.services.ledger import investments_for_day, live_demand_snapshot
 from app.services.owner import withdrawn_for_day
 
 PROMO_DISCOUNTS = (0, 5, 10, 15)
@@ -28,6 +28,7 @@ EVENT_KIND_LABELS = {
     "event": "Событие",
     "goal": "Итог партии",
     "catalog": "Каталог",
+    "sale": "Продажа",
 }
 
 
@@ -390,6 +391,10 @@ def set_price(
     with connection(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
         game, day_row, _ = _load_morning(conn)
+        if live_demand_snapshot(conn, int(day_row["day"])):
+            raise ManagementInputError(
+                "День уже открыт для покупателей: цены зафиксированы до вечера."
+            )
         listing = _load_listing(conn, shelf_id)
         if new_price == listing.price:
             raise ManagementInputError(f"Цена уже {format_money(new_price)} ₽.")
@@ -459,6 +464,10 @@ def set_promo(
     with connection(path) as conn:
         conn.execute("BEGIN IMMEDIATE")
         game, day_row, _ = _load_morning(conn)
+        if live_demand_snapshot(conn, int(day_row["day"])):
+            raise ManagementInputError(
+                "День уже открыт для покупателей: промо зафиксированы до вечера."
+            )
         listing = _load_listing(conn, shelf_id)
         if discount == listing.promo_discount and (
             discount == 0 or listing.promo_source == "manual"

@@ -224,11 +224,12 @@ def test_failed_day_rolls_back_everything(
     original = day_service._insert_event
 
     def explode(conn: object, *, day: int, kind: str, title: str, detail: str,
+                store_id: int | None = None, product_id: int | None = None,
                 amount: int | None = None) -> None:
         if kind == "day":
             raise RuntimeError("day event failed")
         original(conn, day=day, kind=kind, title=title, detail=detail,
-                 amount=amount)
+                 store_id=store_id, product_id=product_id, amount=amount)
 
     monkeypatch.setattr(day_service, "_insert_event", explode)
 
