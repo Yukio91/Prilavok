@@ -10,6 +10,7 @@ from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.demand import FACTORS, apply_discount, forecast_units
 from app.formatting import format_money
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
+from app.services.owner import withdrawn_for_day
 
 PROMO_DISCOUNTS = (0, 5, 10, 15)
 PROMO_SOURCE_LABELS = {"manual": "ручное", "auto": "авто"}
@@ -21,6 +22,7 @@ EVENT_KIND_LABELS = {
     "price": "Цена",
     "system": "Система",
     "weight": "Модель",
+    "owner": "Владелец",
 }
 
 
@@ -245,7 +247,8 @@ def purchase(
         cash = int(game["cash"])
         rent = sum(int(store["rent_per_day"]) for store in stores)
         purchases_cost = _purchases_cost(conn, day)
-        _check_cash(day, day_row, cash, purchases_cost)
+        withdrawn = withdrawn_for_day(conn, day)
+        _check_cash(day, day_row, cash, purchases_cost, withdrawn)
 
         unit_cost = _positive_cost(listing.cost)
         total = unit_cost * quantity
@@ -674,12 +677,15 @@ def _check_cash(
     day_row: sqlite3.Row,
     cash: int,
     purchases_cost: int,
+    withdrawn: int,
 ) -> None:
-    expected = int(day_row["start_cash"]) - purchases_cost
+    expected = int(day_row["start_cash"]) - purchases_cost - withdrawn
     if cash != expected:
         raise ManagementStateError(
-            f"cash mismatch before day {day}: game has {cash}, "
-            f"start cash minus purchases is {expected}"
+            f"Сверка кассы не сошлась перед днём {day}: в кассе {cash} ₽, "
+            f"по журналу {expected} ₽ "
+            f"(старт {int(day_row['start_cash'])} ₽ − закупки "
+            f"{purchases_cost} ₽ − владельцу {withdrawn} ₽)."
         )
 
 

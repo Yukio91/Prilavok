@@ -18,6 +18,7 @@ from app.services.dashboard import load_dashboard
 from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
 from app.services.management import ActionResult, ManagementError, load_management
+from app.services.owner import OwnerAction, OwnerError, withdraw
 from app.services.report import ReportError, load_report
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -60,6 +61,8 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         *,
         error: str | None = None,
         started_day: int | None = None,
+        owner_action: OwnerAction | None = None,
+        owner_error: str | None = None,
         status_code: int = 200,
     ) -> HTMLResponse:
         view = load_dashboard(request.app.state.db_path)
@@ -76,6 +79,8 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 "view": view,
                 "error": error,
                 "started_day": started_day,
+                "owner_action": owner_action,
+                "owner_error": owner_error,
             },
             status_code=status_code,
         )
@@ -147,6 +152,23 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         except DayCycleError:
             return RedirectResponse(url="/report", status_code=303)
         return RedirectResponse(url=f"/?started={result.day}", status_code=303)
+
+    @application.post(
+        "/owner/withdraw",
+        response_class=HTMLResponse,
+        tags=["actions"],
+    )
+    def owner_withdraw(request: Request, amount: int = Form(...)) -> HTMLResponse:
+        """Move free morning cash from the business to the owner."""
+        try:
+            action = withdraw(amount, request.app.state.db_path)
+        except OwnerError as exc:
+            return render_dashboard(
+                request,
+                owner_error=str(exc),
+                status_code=400,
+            )
+        return render_dashboard(request, owner_action=action)
 
     def render_management(
         request: Request,

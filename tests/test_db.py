@@ -16,6 +16,7 @@ CORE_TABLES = {
     "listings",
     "days",
     "purchases",
+    "owner_withdrawals",
     "sales",
     "weights",
     "events",
