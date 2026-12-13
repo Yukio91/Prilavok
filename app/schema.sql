@@ -120,6 +120,28 @@ CREATE TABLE IF NOT EXISTS daily_events (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS live_demand (
+    day INTEGER NOT NULL REFERENCES days(day),
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    forecast_units INTEGER NOT NULL CHECK (forecast_units >= 0),
+    demand_units INTEGER NOT NULL CHECK (demand_units >= 0),
+    PRIMARY KEY (day, store_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS live_sales (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day INTEGER NOT NULL REFERENCES days(day),
+    store_id INTEGER NOT NULL REFERENCES stores(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    status TEXT NOT NULL CHECK (status IN ('sold', 'lost')),
+    price INTEGER NOT NULL CHECK (price >= 0),
+    revenue INTEGER NOT NULL DEFAULT 0 CHECK (revenue >= 0),
+    lost_revenue INTEGER NOT NULL DEFAULT 0 CHECK (lost_revenue >= 0),
+    auto_order_qty INTEGER NOT NULL DEFAULT 0 CHECK (auto_order_qty >= 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS sales (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     day INTEGER NOT NULL REFERENCES days(day),
@@ -175,6 +197,7 @@ CREATE INDEX IF NOT EXISTS idx_purchases_day ON purchases(day);
 CREATE INDEX IF NOT EXISTS idx_purchases_store ON purchases(store_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_product ON purchases(product_id);
 CREATE INDEX IF NOT EXISTS idx_store_investments_day ON store_investments(day);
+CREATE INDEX IF NOT EXISTS idx_live_sales_day ON live_sales(day);
 CREATE INDEX IF NOT EXISTS idx_owner_withdrawals_day ON owner_withdrawals(day);
 CREATE INDEX IF NOT EXISTS idx_listings_product ON listings(product_id);
 CREATE INDEX IF NOT EXISTS idx_events_day ON events(day DESC, id DESC);

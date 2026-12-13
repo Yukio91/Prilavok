@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.adaptation import WeightUpdate, adapt_weights
 from app.domain.demand import (
@@ -215,6 +215,8 @@ def simulate_day(
     day: int,
     season_factor: float,
     hidden_strengths: Mapping[str, Mapping[str, float]],
+    demand_snapshot: Mapping[tuple[int, int], tuple[int, int]] | None = None,
+    already_served: Mapping[tuple[int, int], tuple[int, int, int]] | None = None,
 ) -> DaySimulation:
     """Simulate every listing and aggregate weight updates per product.
 
@@ -231,14 +233,37 @@ def simulate_day(
         strengths = hidden_strengths.get(listing.category)
         if strengths is None:
             raise ValueError(f"missing hidden strengths for {listing.category!r}")
-        lines.append(
-            simulate_line(
-                listing,
-                day=day,
-                season_factor=season,
-                hidden_strengths=strengths,
-            )
+        line = simulate_line(
+            listing,
+            day=day,
+            season_factor=season,
+            hidden_strengths=strengths,
         )
+        key = (listing.store_id, listing.product_id)
+        if demand_snapshot is not None and key in demand_snapshot:
+            forecast_units, snapshot_demand = demand_snapshot[key]
+            served_sold, served_lost, served_revenue = (already_served or {}).get(
+                key,
+                (0, 0, 0),
+            )
+            served_total = served_sold + served_lost
+            remaining_demand = max(0, snapshot_demand - served_total)
+            remaining_sold = min(listing.stock_qty, remaining_demand)
+            total_sold = served_sold + remaining_sold
+            total_demand = served_total + remaining_demand
+            total_revenue = served_revenue + remaining_sold * line.effective_price
+            total_cogs = total_sold * int(listing.cost)
+            line = replace(
+                line,
+                forecast_units=forecast_units,
+                demand_units=total_demand,
+                sold_units=total_sold,
+                lost_units=total_demand - total_sold,
+                revenue=total_revenue,
+                cogs=total_cogs,
+                gross_profit=total_revenue - total_cogs,
+            )
+        lines.append(line)
 
     grouped: dict[int, list[SimulationLine]] = {}
     for line in lines:

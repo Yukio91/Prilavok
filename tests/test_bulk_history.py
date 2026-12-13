@@ -77,7 +77,7 @@ def test_generation_creates_a_reconciled_stream(demo_db: Path) -> None:
     assert result.events >= 70
     assert result.cash_after != result.cash_before
     assert "Дни 4–8" in result.detail
-    assert "41 закупка, 44 строки продаж и 71 новое событие" in result.detail
+    assert "41 закупка, 44 строки продаж и 115 новых событий" in result.detail
     assert "Сейчас утро дня 9" in result.detail
     assert "Касса 19 943 → 31 639 ₽" in result.detail
 

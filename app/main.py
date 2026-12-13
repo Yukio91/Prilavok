@@ -52,6 +52,7 @@ from app.services.day import DayBalanceError, DayStateError, close_day
 from app.services.day_cycle import DayCycleError, start_next_day
 from app.services.goal import restart_game
 from app.services.journal import load_journal
+from app.services.live_day import LiveDayError, arrive_buyer, load_live_day
 from app.services.management import (
     ActionResult,
     ManagementInputError,
@@ -218,6 +219,47 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     def dashboard(request: Request, started: int | None = None) -> HTMLResponse:
         """Render the current day dashboard."""
         return render_dashboard(request, started_day=started)
+
+    def render_live_panel(
+        request: Request,
+        *,
+        result=None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        dashboard_view = load_dashboard(request.app.state.db_path)
+        return templates.TemplateResponse(
+            request=request,
+            name="_live_panel.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "today",
+                "shell": dashboard_view.shell,
+                "view": {
+                    "live": load_live_day(request.app.state.db_path),
+                    "shell": dashboard_view.shell,
+                    "pending_event": dashboard_view.pending_event,
+                },
+                "result": result,
+                "live_error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.post("/live/buyer", response_class=HTMLResponse, tags=["actions"])
+    def live_buyer(request: Request) -> HTMLResponse:
+        """Serve one real live buyer, usually through the HTMX panel."""
+        is_partial = request.headers.get("HX-Request", "").lower() == "true"
+        try:
+            result = arrive_buyer(request.app.state.db_path)
+        except LiveDayError as exc:
+            if is_partial:
+                return render_live_panel(request, error=str(exc), status_code=400)
+            return RedirectResponse(url="/", status_code=303)
+        if is_partial:
+            return render_live_panel(request, result=result)
+        return RedirectResponse(url="/", status_code=303)
 
     def render_report(
         request: Request,
