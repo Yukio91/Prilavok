@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Каталог · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
+    <h1>Каталог товаров</h1>
+    <p class="lead">
+      Загрузите CSV с товарами утром: новые позиции сразу получат полки во всех
+      активных точках и стартовые веса от среднего по своей категории.
+    </p>
+    <div class="head-badges">
+      <span class="badge badge-green">{{ view.totals.products }} товаров</span>
+      <span class="badge badge-neutral">{{ view.totals.categories }} категорий</span>
+      <span class="badge badge-neutral">{{ view.totals.listings }} полок</span>
+    </div>
+  </div>
+
+  <aside class="head-card">
+    <div class="head-card-top">
+      <span class="card-kicker">Импорт каталога</span>
+      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+    </div>
+    <strong class="head-cash">{{ view.totals.products }}</strong>
+    <span class="head-note">
+      {% if view.can_import %}
+      Можно загрузить CSV до 200 строк
+      {% else %}
+      Импорт откроется следующим утром
+      {% endif %}
+    </span>
+    <div class="head-card-foot">
+      <span>Макс. 256 КБ</span>
+      <span>UTF-8 CSV</span>
+    </div>
+  </aside>
+</section>
+
+{% if result %}
+<section class="action-banner is-success" role="status">
+  <div class="action-banner-main">
+    <span class="action-kicker">Импорт завершён · день {{ view.shell.day }}</span>
+    <strong>Добавлено {{ result.imported }} · обновлено {{ result.updated }}</strong>
+    <p>{{ result.detail }}</p>
+  </div>
+  <span class="action-count positive">+{{ result.listings_added }}<small>полок</small></span>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <div class="action-banner-main">
+    <span class="action-kicker">Импорт не выполнен</span>
+    <strong>{{ error }}</strong>
+    <p>Каталог, полки и журнал не изменились. Исправьте файл и попробуйте снова.</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="kpi-grid" aria-label="Показатели каталога">
+  <article class="kpi-card">
+    <span class="kpi-label">Товаров в каталоге</span>
+    <strong class="kpi-value">{{ view.totals.products }}</strong>
+    <span class="kpi-note">Активные позиции со всех точек</span>
+  </article>
+  <article class="kpi-card">
+    <span class="kpi-label">Категорий</span>
+    <strong class="kpi-value">{{ view.totals.categories }}</span>
+    <span class="kpi-note">Веса новинок берутся от своей категории</span>
+  </article>
+  <article class="kpi-card">
+    <span class="kpi-label">Полок</span>
+    <strong class="kpi-value">{{ view.totals.listings }}</strong>
+    <span class="kpi-note">Товар × активная точка</span>
+  </article>
+  <article class="kpi-card {% if view.can_import %}is-good{% else %}is-alert{% endif %}">
+    <span class="kpi-label">Импорт</span>
+    <strong class="kpi-value">{% if view.can_import %}Открыт{% else %}Закрыт{% endif %}</strong>
+    <span class="kpi-note">{% if view.can_import %}Только утро активной партии{% else %}Вечером или после финала каталог не меняется{% endif %}</span>
+  </article>
+</section>
+
+<div class="dashboard-grid catalog-grid">
+  <div class="dashboard-main">
+    <section class="panel catalog-import-panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">CSV-импорт</span>
+          <h2>Загрузить каталог</h2>
+          <p class="panel-sub">Разделитель `,` или `;`, заголовки можно писать по-русски</p>
+        </div>
+        <span class="badge badge-neutral">до 200 строк</span>
+      </header>
+      <div class="panel-body">
+        {% if view.can_import %}
+        <form class="catalog-upload-form" method="post" action="/catalog/import" enctype="multipart/form-data">
+          <label class="catalog-file-field">
+            <span>CSV-файл</span>
+            <input class="field catalog-file-input" type="file" name="file" accept=".csv,text/csv" required>
+          </label>
+          <button class="btn" type="submit">Импортировать</button>
+        </form>
+        {% else %}
+        <p class="empty-note">Загрузка доступна только утром при активной партии.</p>
+        {% endif %}
+
+        <div class="catalog-format">
+          <strong>Формат файла</strong>
+          <p>
+            Обязательные колонки: <code>sku</code>, <code>name</code>, <code>category</code>,
+            <code>cost</code>, <code>ref_price</code>, <code>base_demand</code>,
+            <code>elasticity</code>, <code>price</code>. Колонка <code>unit</code>
+            необязательна и по умолчанию равна «шт». Существующий SKU обновляет
+            поля каталога, но не трогает цену и остаток полок.
+          </p>
+          <pre>sku,name,category,unit,cost,ref_price,base_demand,elasticity,price
+TEA2,"Чай зелёный 25 пак.",Напитки,упак,95,149,5,1.4,145</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Товары</span>
+          <h2>Текущий каталог</h2>
+          <p class="panel-sub">Поиск по названию, SKU и категории — форма ниже</p>
+        </div>
+        <span class="badge badge-neutral">{{ view.products|length }} показано</span>
+      </header>
+
+      <form class="catalog-search" method="get" action="/catalog">
+        <label class="filter-field">
+          <span>Поиск по каталогу</span>
+          <input class="field" type="search" name="q" value="{{ view.query }}" maxlength="80" placeholder="название, SKU или категория">
+        </label>
+        <div class="filter-actions">
+          <button class="btn-small btn-buy" type="submit">Показать</button>
+        </div>
+        {% if view.query %}
+        <a class="panel-link" href="/catalog">Сбросить</a>
+        {% endif %}
+      </form>
+
+      {% if view.products %}
+      <div class="table-wrap">
+        <table class="assortment catalog-table">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              <th>Категория</th>
+              <th>Ед.</th>
+              <th class="num">Закупка</th>
+              <th class="num">Опорная цена</th>
+              <th class="num">Спрос</th>
+              <th class="num">Эластичность</th>
+              <th class="num">Цена полок</th>
+              <th class="num">Полок</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in view.products %}
+            <tr>
+              <td>
+                <span class="product">
+                  <strong>{{ product.name }}</strong>
+                  <small>{{ product.sku }} · {{ product.stores_label }}</small>
+                </span>
+              </td>
+              <td>{{ product.category }}</td>
+              <td>{{ product.unit }}</td>
+              <td class="num">{{ product.cost|money }} ₽</td>
+              <td class="num">{{ product.ref_price|money }} ₽</td>
+              <td class="num">{{ '%g'|format(product.base_demand)|replace('.', ',') }}</td>
+              <td class="num">{{ '%g'|format(product.elasticity)|replace('.', ',') }}</td>
+              <td class="num">
+                {% if product.price_min is none %}
+                —
+                {% elif product.price_min == product.price_max %}
+                {{ product.price_min|money }} ₽
+                {% else %}
+                {{ product.price_min|money }}–{{ product.price_max|money }} ₽
+                {% endif %}
+              </td>
+              <td class="num">{{ product.listings_count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="panel-body empty-state">
+        <strong>Ничего не найдено.</strong>
+        <p>Попробуйте другой запрос или загрузите товары CSV-импортом выше.</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <section class="panel">
+      <header class="panel-head">
+        <div>
+          <span class="card-kicker">Правила импорта</span>
+          <h2>Как это работает</h2>
+        </div>
+      </header>
+      <div class="panel-body rules-list">
+        <article class="rule">
+          <strong>Новый товар</strong>
+          <p>Создаётся сразу во всех активных точках с полкой по CSV-цене и нулевым остатком.</p>
+        </article>
+        <article class="rule">
+          <strong>Стартовые веса</strong>
+          <p>Каждый фактор берётся средним по товарам той же категории; если категории ещё нет — средним по каталогу.</p>
+        </article>
+        <article class="rule">
+          <strong>Существующий SKU</strong>
+          <p>Обновляет название, категорию, закупку и спрос, но сохраняет цену, остаток и выученные веса полок.</p>
+        </article>
+        <article class="rule">
+          <strong>Безопасность</strong>
+          <p>Весь файл проверяется до записи: одна плохая строка отменяет импорт целиком.</p>
+        </article>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

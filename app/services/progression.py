@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
-from app.domain.demand import FACTORS
 from app.domain.progression import (
     LEVEL_RULES,
     POINT_LEVEL,
@@ -22,6 +21,7 @@ from app.domain.progression import (
 )
 from app.formatting import format_money, format_ru_number
 from app.services.goal import evaluate_goal_locked
+from app.services.weights_init import insert_initial_weights
 
 
 class ProgressionError(RuntimeError):
@@ -288,13 +288,7 @@ def _unlock_products(
             raise ProgressionStateError(f"product {product.sku} was not created")
         product_id = int(row["id"])
 
-        for factor in FACTORS:
-            conn.execute(
-                "INSERT OR IGNORE INTO weights "
-                "(product_id, factor, value, updated_day) "
-                "VALUES (?, ?, 1.0, ?)",
-                (product_id, factor, day),
-            )
+        insert_initial_weights(conn, product_id, product.category, day)
 
 
 def _add_listings(

@@ -24,6 +24,7 @@ EVENT_KIND_LABELS = {
     "automation": "Автоматизация",
     "event": "Событие",
     "goal": "Итог партии",
+    "catalog": "Каталог",
     "system": "Система",
 }
 EVENT_KIND_ORDER = tuple(EVENT_KIND_LABELS)
