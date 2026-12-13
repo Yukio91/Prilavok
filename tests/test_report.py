@@ -170,7 +170,7 @@ def test_close_day_action_redirects_to_the_report(demo_db: Path) -> None:
     assert "День 4" in text
     assert 'href="/report"' in text
     assert 'action="/day/next"' in text
-    assert "Закрыть день" not in text
+    assert ">Закрыть день</button>" not in text
 
 
 def test_close_day_action_is_idempotent_in_the_evening(demo_db: Path) -> None:

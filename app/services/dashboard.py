@@ -21,6 +21,7 @@ from app.domain.progression import (
 from app.formatting import format_money, format_ru_number
 from app.services.daily_events import DailyEventView, load_daily_event_locked
 from app.services.owner import OwnerView, load_owner_view
+from app.services.tutorial import TutorialView, load_tutorial_locked
 
 PHASE_LABELS = {"morning": "Утро", "evening": "Вечер"}
 LEVEL_LABELS = {1: "Ларёк", 2: "Магазин", 3: "Сеть"}
@@ -222,6 +223,7 @@ class DashboardView:
     open_day: bool
     goal: GoalProgress | None = None
     pending_event: DailyEventView | None = None
+    tutorial: TutorialView | None = None
 
     @property
     def headline(self) -> str:
@@ -311,6 +313,7 @@ def load_dashboard(
             int(game["day"]),
             pending_only=True,
         )
+        tutorial = load_tutorial_locked(conn)
         rent = sum(int(store["rent_per_day"]) for store in stores)
         owner = load_owner_view(
             conn,
@@ -363,6 +366,7 @@ def load_dashboard(
             goal_cash=int(game["goal_cash"]),
         ),
         pending_event=pending_event,
+        tutorial=tutorial,
     )
 
 

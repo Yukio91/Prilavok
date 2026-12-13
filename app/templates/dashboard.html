@@ -153,6 +153,75 @@
 </section>
 {% endif %}
 
+{% if view.tutorial and not view.tutorial.done %}
+<section class="panel tutorial-panel" id="tutorial" aria-labelledby="tutorial-title">
+  <header class="panel-head tutorial-head">
+    <div>
+      <span class="card-kicker">Обучение · шаг {{ view.tutorial.step_number }} из {{ view.tutorial.total_steps }}</span>
+      <ol class="tutorial-dots" aria-hidden="true">
+        {% for i in range(view.tutorial.total_steps) %}
+        <li class="{% if i < view.tutorial.step %}is-done{% elif i == view.tutorial.step %}is-current{% endif %}"></li>
+        {% endfor %}
+      </ol>
+    </div>
+    <form method="post" action="/tutorial/step">
+      <input type="hidden" name="action" value="skip">
+      <button class="btn-small btn-reset" type="submit">Пропустить обучение</button>
+    </form>
+  </header>
+
+  <div class="panel-body tutorial-body">
+    {% if view.tutorial.step == 0 %}
+    <h2 id="tutorial-title">Цель и цикл дня</h2>
+    <ul>
+      <li><strong>Победа:</strong> к вечеру дня {{ view.goal.goal_day }} постройте сеть из двух точек и соберите кассу не меньше {{ view.goal.goal_cash|money }} ₽. Сейчас день {{ view.shell.day }}, касса {{ view.shell.cash|money }} ₽, осталось {{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }}.</li>
+      <li><strong>Один день:</strong> утром вы решаете → кнопка «Закрыть день» → вечерний отчёт → следующее утро. Так друг за другом.</li>
+      <li>Проигрыш фиксируется вечером дня {{ view.goal.goal_day }}, если цель не достигнута. После финала можно начать новую партию.</li>
+    </ul>
+    {% elif view.tutorial.step == 1 %}
+    <h2 id="tutorial-title">Утром подготовьте полки</h2>
+    <ul>
+      <li>Откройте <a class="panel-link" href="/manage">Управление</a>: там цена, остаток, прогноз и покупка по каждой полке.</li>
+      <li>Товары со статусом «риск дефицита» или «нет в наличии» сначала купите кнопкой «Купить». Покупка сразу списывает кассу, но оставляет деньги на аренду.</li>
+      <li>При желании меняйте цену и промо 5/10/15%: прогноз и журнал обновятся сразу. Не хватает денег — игра отклонит покупку и объяснит доступный бюджет.</li>
+    </ul>
+    {% elif view.tutorial.step == 2 %}
+    <h2 id="tutorial-title">События, автоматизация и деньги владельца</h2>
+    <ul>
+      <li><strong>Со дня 5</strong> утром появляется событие с двумя вариантами. Выберите один вариант на этой странице — без выбора день не закроется.</li>
+      <li><strong>Автоматизация</strong> необязательна: на вкладке «Автоматизация» можно включить автозаказ и автопромо со следующего утра.</li>
+      <li><strong>Деньги владельца</strong> — только утром и только сверх аренды. Они хранятся отдельно и не считаются расходом дня.</li>
+    </ul>
+    {% elif view.tutorial.step == 3 %}
+    <h2 id="tutorial-title">Закройте день и прочитайте отчёт</h2>
+    <ul>
+      <li>Когда полки готовы, нажмите <strong>«Закрыть день»</strong> в зелёной карточке выше. Продажи, остатки, касса и веса изменятся одной транзакцией.</li>
+      <li>В <a class="panel-link" href="/report">отчёте</a> смотрите выручку, себестоимость, чистую прибыль и «упущено» — спрос, который не хватило товара покрыть.</li>
+      <li>Формулы простые: валовая = выручка − себестоимость; чистая = валовая − аренда. Все операции потом видны в <a class="panel-link" href="/journal">журнале</a>.</li>
+    </ul>
+    {% else %}
+    <h2 id="tutorial-title">Развивайтесь до срока</h2>
+    <ul>
+      <li>В панели «Развитие» справа магазин и вторую точку нужно <strong>открыть кнопкой за взнос</strong>, когда выполнены день и касса. Взнос виден в отчёте и сверке.</li>
+      <li>После открытия трафик растёт, но аренда тоже: не тратьте всю кассу на развитие в ущерб запасу.</li>
+      <li>Следите за целью партии в той же панели. Не успели к вечеру дня {{ view.goal.goal_day }} — партия завершится, и можно будет начать заново.</li>
+    </ul>
+    {% endif %}
+
+    <div class="tutorial-actions">
+      <form method="post" action="/tutorial/step">
+        <input type="hidden" name="action" value="prev">
+        <button class="btn btn-reset" type="submit" {% if view.tutorial.is_first %}disabled{% endif %}>Назад</button>
+      </form>
+      <form method="post" action="/tutorial/step">
+        <input type="hidden" name="action" value="{% if view.tutorial.is_last %}finish{% else %}next{% endif %}">
+        <button class="btn" type="submit">{% if view.tutorial.is_last %}Завершить обучение{% else %}Далее{% endif %}</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if owner_action %}
 <section class="action-banner is-success" role="status">
   <div class="action-banner-main">
