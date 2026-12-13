@@ -30,4 +30,4 @@
 | T21 | feat/T21-bulk-operations | 5960812 | ses_d911a608fffeYC7Y4avywfjDUp | approved | APPROVE | 2026-12-13 |
 | T16 | feat/T16-world-polish | 09c3c80 | ses_d9089acb8ffeBdmYmpPY8ThpNy | approved | APPROVE | 2026-12-13 |
 | T18 | feat/T18-final-release | c512d9c | ses_d90410510ffekpowsrnxAFBGq9 | approved | APPROVE | 2026-12-13 |
-| T17 | feat/T17-csv-import | ef5d644 | ses_d901a06aeffeRDhxb5cLI2MWxQ | pending | — | 2026-12-13 |
+| T17 | feat/T17-csv-import | ef5d644 | ses_d901a06aeffeRDhxb5cLI2MWxQ | approved | APPROVE | 2026-12-13 |
