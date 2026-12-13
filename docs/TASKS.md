@@ -49,7 +49,7 @@
 | T24 | Свежий старт с дня 1 и живая сцена | P0 | done | `feat/T24-fresh-start` |
 | T25 | Живые покупатели и построчные продажи | P0 | doing | `feat/T25-live-buyers` |
 | T25 | Живые покупатели и построчные продажи | P0 | done | `feat/T25-live-buyers` |
-| T26 | Чек-лист приёмки и тосты | P0 | doing | `feat/T26-acceptance-toasts` |
+| T26 | Чек-лист приёмки и тосты | P0 | review | `feat/T26-acceptance-toasts` |
 | T18 | Финальный релиз: игровой слой, скриншоты, README и gate | P0 | done | `feat/T18-final-release` |
 | T19 | Экспорт состояния | — | cut | — |
 
