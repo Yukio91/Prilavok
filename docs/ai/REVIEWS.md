@@ -39,3 +39,4 @@
 | T28 | feat/T28-automation-scopes | b4ba721 | ses_d8f8cc8f8ffemDKAn1q2A8A56H | approved | APPROVE | 2026-12-13 |
 | T29 | feat/T29-event-tradeoffs | c09d657 | ses_d8f80e9edffeQWLXjiDXDMOPNg | approved | APPROVE | 2026-12-13 |
 | T30 | feat/T30-compact-dashboard | 4a62e9a | ses_d8f6a5412ffeY7AIHx38oCpzmY | approved | APPROVE | 2026-12-13 |
+| T31 | feat/T31-screenshots | 8a5716c | ses_d8f5af57affeRmJ2uyTpu0ghsh | pending | — | 2026-12-13 |
