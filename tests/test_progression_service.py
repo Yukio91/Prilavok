@@ -180,6 +180,18 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
             "AND title = 'Магазин открыт'",
         )
         investment = fetch_one(conn, "SELECT * FROM store_investments")
+        juice_weights = {
+            str(row["factor"]): float(row["value"])
+            for row in fetch_all(
+                conn,
+                """
+                SELECT w.factor, w.value
+                FROM weights AS w
+                JOIN products AS p ON p.id = w.product_id
+                WHERE p.sku = 'JUICE'
+                """,
+            )
+        }
 
     assert game is not None
     assert (game["level"], game["cash"]) == (2, 25_000)
@@ -194,8 +206,14 @@ def test_shop_upgrade_adds_assortment_and_updates_the_store(
     assert len(new_products) == 4
     assert all(row["is_active"] == 1 for row in new_products)
     assert all(row["weight_count"] == 4 for row in new_products)
-    assert all(row["min_weight"] == 1.0 for row in new_products)
-    assert all(row["max_weight"] == 1.0 for row in new_products)
+    assert all(row["min_weight"] == 1.0 for row in new_products if row["sku"] != "JUICE")
+    assert all(row["max_weight"] == 1.0 for row in new_products if row["sku"] != "JUICE")
+    assert juice_weights == {
+        "price": 0.996,
+        "season": 0.998,
+        "promo": 1.0,
+        "availability": 0.975,
+    }
     assert event is not None
     assert event["title"] == "Магазин открыт"
     assert event["store_id"] == store["id"]

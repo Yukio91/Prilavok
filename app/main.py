@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -34,6 +34,13 @@ from app.services.bulk_history import (
     BulkHistoryStateError,
     generate_bulk_history,
     load_bulk_history,
+)
+from app.services.catalog_import import (
+    CatalogImportError,
+    CatalogImportResult,
+    CatalogImportStateError,
+    import_catalog_csv,
+    load_catalog,
 )
 from app.services.daily_events import (
     DailyEventAction,
@@ -165,6 +172,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         BulkHistoryStateError,
         ModelStateError,
         ReportStateError,
+        CatalogImportStateError,
     ):
         application.exception_handler(state_error)(render_state_error)
 
@@ -472,6 +480,57 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=400,
             )
         return render_management(request, action=action)
+
+    def render_catalog(
+        request: Request,
+        *,
+        result: CatalogImportResult | None = None,
+        error: str | None = None,
+        query: str = "",
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = load_catalog(request.app.state.db_path, query=query)
+        return templates.TemplateResponse(
+            request=request,
+            name="catalog.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "catalog",
+                "shell": view.shell,
+                "view": view,
+                "result": result,
+                "error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/catalog", response_class=HTMLResponse, tags=["pages"])
+    def catalog_page(
+        request: Request,
+        q: str = "",
+    ) -> HTMLResponse:
+        """Render the product catalog and CSV import form."""
+        return render_catalog(request, query=q)
+
+    @application.post("/catalog/import", response_class=HTMLResponse, tags=["actions"])
+    async def catalog_import(
+        request: Request,
+        file: UploadFile | None = File(None),  # noqa: B008
+    ) -> HTMLResponse:
+        """Import a validated CSV catalog in one morning transaction."""
+        if file is None:
+            return render_catalog(
+                request,
+                error="Выберите CSV-файл каталога и попробуйте снова.",
+                status_code=400,
+            )
+        raw = await file.read()
+        try:
+            result = import_catalog_csv(request.app.state.db_path, raw=raw)
+        except CatalogImportError as exc:
+            return render_catalog(request, error=str(exc), status_code=400)
+        return render_catalog(request, result=result)
 
     def render_automation(
         request: Request,

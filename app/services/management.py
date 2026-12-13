@@ -27,6 +27,7 @@ EVENT_KIND_LABELS = {
     "automation": "Автоматизация",
     "event": "Событие",
     "goal": "Итог партии",
+    "catalog": "Каталог",
 }
 
 
