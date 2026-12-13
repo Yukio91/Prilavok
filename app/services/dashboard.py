@@ -19,6 +19,7 @@ from app.domain.progression import (
     SHOP_TRAFFIC,
 )
 from app.formatting import format_money, format_ru_number
+from app.services.acceptance import AcceptanceView, load_acceptance_locked
 from app.services.daily_events import DailyEventView, load_daily_event_locked
 from app.services.live_day import LiveDayView, load_live_day_locked
 from app.services.owner import OwnerView, load_owner_view
@@ -227,6 +228,8 @@ class DashboardView:
     pending_event: DailyEventView | None = None
     tutorial: TutorialView | None = None
     live: LiveDayView | None = None
+    acceptance: AcceptanceView | None = None
+    toast_event: EventView | None = None
 
     @property
     def headline(self) -> str:
@@ -318,6 +321,7 @@ def load_dashboard(
         )
         tutorial = load_tutorial_locked(conn)
         live = load_live_day_locked(conn, int(game["day"]))
+        acceptance = load_acceptance_locked(conn)
         rent = sum(int(store["rent_per_day"]) for store in stores)
         owner = load_owner_view(
             conn,
@@ -372,6 +376,19 @@ def load_dashboard(
         pending_event=pending_event,
         tutorial=tutorial,
         live=live,
+        acceptance=acceptance,
+        toast_event=next(
+            (
+                event
+                for event in events
+                if event.day == int(game["day"])
+                and (
+                    event.kind in {"sale", "goal", "progress", "event"}
+                    or event.title.startswith("Автозаказ")
+                )
+            ),
+            None,
+        ),
     )
 
 
