@@ -79,13 +79,18 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
             "CHECK (outcome IN ('active', 'won', 'lost'))"
         ),
         "outcome_day": "INTEGER CHECK (outcome_day IS NULL OR outcome_day >= 1)",
+        "auto_order_store_id": "INTEGER REFERENCES stores(id) ON DELETE SET NULL",
+        "auto_order_product_id": "INTEGER REFERENCES products(id) ON DELETE SET NULL",
+        "auto_promo_store_id": "INTEGER REFERENCES stores(id) ON DELETE SET NULL",
+        "auto_promo_product_id": "INTEGER REFERENCES products(id) ON DELETE SET NULL",
+        "auto_cash_reserve": "INTEGER NOT NULL DEFAULT 0 CHECK (auto_cash_reserve >= 0)",
     }
     for name, definition in additions.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE game ADD COLUMN {name} {definition}")
     conn.execute(
         """
-        INSERT INTO meta (key, value) VALUES ('schema_version', '2')
+        INSERT INTO meta (key, value) VALUES ('schema_version', '3')
         ON CONFLICT(key) DO UPDATE SET value = excluded.value
         """
     )

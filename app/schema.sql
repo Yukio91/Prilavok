@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS game (
     auto_promo_discount INTEGER NOT NULL DEFAULT 10
         CHECK (auto_promo_discount IN (5, 10, 15)),
     auto_promo_trigger_days REAL NOT NULL DEFAULT 3.0 CHECK (auto_promo_trigger_days > 0),
+    auto_order_store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL,
+    auto_order_product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+    auto_promo_store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL,
+    auto_promo_product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+    auto_cash_reserve INTEGER NOT NULL DEFAULT 0 CHECK (auto_cash_reserve >= 0),
     goal_day INTEGER NOT NULL DEFAULT 26 CHECK (goal_day >= 1),
     goal_cash INTEGER NOT NULL DEFAULT 100000 CHECK (goal_cash >= 0),
     outcome TEXT NOT NULL DEFAULT 'active'

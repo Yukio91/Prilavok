@@ -38,7 +38,7 @@ def test_init_db_creates_schema_and_version(tmp_path: Path) -> None:
 
     assert CORE_TABLES <= tables
     assert version is not None
-    assert version["value"] == "2"
+    assert version["value"] == "3"
 
 
 def test_init_db_is_idempotent(tmp_path: Path) -> None:
@@ -49,7 +49,7 @@ def test_init_db_is_idempotent(tmp_path: Path) -> None:
         version = fetch_one(conn, "SELECT value FROM meta WHERE key = 'schema_version'")
 
     assert version is not None
-    assert version["value"] == "2"
+    assert version["value"] == "3"
 
 
 def test_connection_pragmas(tmp_path: Path) -> None:
@@ -198,4 +198,4 @@ def test_app_startup_uses_env_db_path(
         version = fetch_one(conn, "SELECT value FROM meta WHERE key = 'schema_version'")
 
     assert version is not None
-    assert version["value"] == "2"
+    assert version["value"] == "3"

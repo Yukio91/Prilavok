@@ -629,6 +629,11 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         promo_enabled: str | None = Form(None),
         promo_discount: str = Form(""),
         promo_trigger_days: str = Form(""),
+        cash_reserve: str = Form("0"),
+        order_store_id: str = Form(""),
+        order_product_id: str = Form(""),
+        promo_store_id: str = Form(""),
+        promo_product_id: str = Form(""),
     ) -> HTMLResponse:
         """Save morning automation rules and show the updated screen."""
         try:
@@ -639,6 +644,11 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 promo_enabled=_form_flag(promo_enabled),
                 promo_discount=promo_discount,
                 promo_trigger_days=promo_trigger_days,
+                cash_reserve=cash_reserve,
+                order_store_id=order_store_id,
+                order_product_id=order_product_id,
+                promo_store_id=promo_store_id,
+                promo_product_id=promo_product_id,
             )
         except AutomationSettingsError as exc:
             return render_automation(request, error=str(exc), status_code=400)

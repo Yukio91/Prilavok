@@ -399,3 +399,103 @@ def test_budget_limited_order_is_listed_as_automation(demo_db: Path) -> None:
     assert limited
     assert limited[0].kind_label == "Автозаказ"
 
+
+def test_scope_and_reserve_defaults_are_unrestricted(demo_db: Path) -> None:
+    view = load_automation_settings(demo_db)
+
+    assert view.settings.cash_reserve == 0
+    assert view.settings.order_store_id is None
+    assert view.settings.order_product_id is None
+    assert view.settings.promo_store_id is None
+    assert view.settings.promo_product_id is None
+    assert view.cash_reserve == 0
+    assert view.budget == 19_793
+    assert view.stores
+    assert view.products
+
+
+def test_save_scope_and_reserve_persists_and_describes(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        store = fetch_one(conn, "SELECT id, name FROM stores ORDER BY id LIMIT 1")
+        product = fetch_one(
+            conn, "SELECT id, name FROM products ORDER BY id LIMIT 1"
+        )
+    assert store is not None and product is not None
+
+    action = save_automation_settings(
+        demo_db,
+        order_enabled=True,
+        order_target_days="2",
+        promo_enabled=True,
+        promo_discount="10",
+        promo_trigger_days="3",
+        cash_reserve="1 500",
+        order_store_id=str(store["id"]),
+        order_product_id=str(product["id"]),
+        promo_product_id=str(product["id"]),
+    )
+
+    assert action.changed is True
+    view = load_automation_settings(demo_db)
+    assert view.settings.cash_reserve == 1500
+    assert view.settings.order_store_id == int(store["id"])
+    assert view.settings.order_product_id == int(product["id"])
+    assert view.settings.promo_product_id == int(product["id"])
+    assert view.budget == 19_943 - 150 - 1500
+    detail = view.runs[0].detail
+    assert "резерв кассы 0 → 1500 ₽" in detail
+    assert "область автозаказа все полки →" in detail
+    assert str(store["name"]) in detail
+    assert str(product["name"]) in detail
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"cash_reserve": "-1"},
+        {"cash_reserve": "abc"},
+        {"order_store_id": "999999"},
+        {"order_product_id": "x"},
+        {"promo_store_id": "0"},
+    ],
+)
+def test_invalid_scope_or_reserve_is_rejected(
+    demo_db: Path, extra: dict[str, object]
+) -> None:
+    kwargs: dict[str, object] = {
+        "order_enabled": True,
+        "order_target_days": "2",
+        "promo_enabled": False,
+        "promo_discount": "10",
+        "promo_trigger_days": "3",
+    }
+    kwargs.update(extra)
+
+    with pytest.raises(AutomationSettingsInputError):
+        save_automation_settings(demo_db, **kwargs)  # type: ignore[arg-type]
+
+    assert _event_count(demo_db) == 0
+    view = load_automation_settings(demo_db)
+    assert view.settings.cash_reserve == 0
+    assert view.settings.order_store_id is None
+
+
+def test_automation_page_shows_scope_and_reserve_controls(
+    demo_db: Path,
+) -> None:
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        response = client.get("/automation")
+
+    assert response.status_code == 200
+    for fragment in (
+        "Область автозаказа: точка",
+        "Область автозаказа: товар",
+        "Область автопромо: точка",
+        "Область автопромо: товар",
+        "Резерв кассы, ₽",
+        "Все точки",
+        "Все товары",
+    ):
+        assert fragment in response.text
+

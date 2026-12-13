@@ -123,7 +123,12 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
             automation = run_automation_locked(conn)
         except AutomationError as exc:
             raise DayCycleStateError(f"automation failed: {exc}") from exc
-        if automation.orders_total or automation.promos:
+        if (
+            automation.orders_total
+            or automation.promos
+            or automation.skipped_orders
+            or automation.skipped_promos
+        ):
             _insert_event(
                 conn,
                 day=next_day,
@@ -231,6 +236,21 @@ def _automation_detail(
         parts.append(f"Автопромо: {len(automation.promos)}.")
     else:
         parts.append("Автопромо: скидок не потребовалось.")
+    if automation.skipped_orders:
+        reasons = ", ".join(
+            sorted({item.reason for item in automation.skipped_orders})
+        )
+        parts.append(
+            f"Пропущено закупок: {len(automation.skipped_orders)} ({reasons})."
+        )
+    if automation.skipped_promos:
+        parts.append(
+            f"Пропущено автопромо вне области: {len(automation.skipped_promos)}."
+        )
+    if automation.cash_reserve:
+        parts.append(
+            f"Резерв кассы {format_money(automation.cash_reserve)} ₽ сохранён."
+        )
     parts.append(
         f"Утро дня {day}: касса {format_money(automation.cash_before)} → "
         f"{format_money(automation.cash_after)} ₽."
