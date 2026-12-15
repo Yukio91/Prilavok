@@ -56,7 +56,7 @@
 | T29 | Платные трейд-оффы утренних событий | P1 | done | `feat/T29-event-tradeoffs` |
 | T30 | Компактный интерфейс: главное без прокрутки | P1 | done | `feat/T30-compact-dashboard` |
 | T31 | Обновлённые скриншоты интерфейса | P1 | done | `feat/T31-screenshots` |
-| T32 | Экспорт и импорт состояния в JSON | P2 | review | `feat/T32-state-transfer` |
+| T32 | Экспорт и импорт состояния в JSON | P2 | done | `feat/T32-state-transfer` |
 | T33 | Первый экран: событие дня, живая торговля и цель наверху | P1 | todo | — |
 
 Порядок после T13: T20 → T14 → T15 → T22 → T21 → T16 → T18.
