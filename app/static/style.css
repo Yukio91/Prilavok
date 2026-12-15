@@ -189,6 +189,11 @@ a.nav-link:hover {
   background: var(--green);
 }
 
+.nav-link.is-active:hover {
+  color: #fffdf8;
+  background: var(--green-dark);
+}
+
 .nav-link.is-disabled {
   cursor: default;
   opacity: 0.58;
