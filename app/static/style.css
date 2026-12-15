@@ -2308,6 +2308,14 @@ li.is-done .acceptance-mark {
   padding: 8px 10px;
 }
 
+.state-panel + .state-panel {
+  margin-top: 14px;
+}
+
+.state-actions {
+  margin: 14px 0 0;
+}
+
 .automation-field-row {
   display: flex;
   flex-wrap: wrap;
