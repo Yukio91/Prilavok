@@ -2290,6 +2290,11 @@ li.is-done .acceptance-mark {
   width: 132px;
 }
 
+.automation-field .field.state-file {
+  width: min(420px, 100%);
+  padding: 8px 10px;
+}
+
 .automation-field-row {
   display: flex;
   flex-wrap: wrap;
