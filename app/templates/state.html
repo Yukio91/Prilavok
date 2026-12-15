@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Состояние игры · {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="page-head page-head-compact">
+  <div class="page-head-main">
+    <p class="eyebrow">День {{ shell.day }} · {{ shell.phase_label }} · {{ shell.level_label }}</p>
+    <h1>Состояние игры</h1>
+    <p class="lead">
+      Скачайте всю партию одним JSON-файлом или загрузите такой файл обратно:
+      касса, полки, журнал, веса и настройки заменятся целиком.
+    </p>
+  </div>
+</section>
+
+{% if result %}
+<section class="action-banner is-success" role="status">
+  <span class="action-kicker">Импорт завершён</span>
+  <strong>Состояние загружено: день {{ result.day }}, касса {{ result.cash|money }} ₽</strong>
+  <p>Таблиц: {{ result.tables }}, строк: {{ result.rows }}. Импорт записан в журнал.</p>
+</section>
+{% endif %}
+
+{% if error %}
+<section class="action-banner is-error" role="alert">
+  <span class="action-kicker">Импорт не выполнен</span>
+  <strong>{{ error }}</strong>
+  <p>Текущая партия не изменилась.</p>
+</section>
+{% endif %}
+
+<section class="panel state-panel">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Экспорт</span>
+      <h2>Скачать состояние</h2>
+      <p class="panel-sub">Сейчас: день {{ shell.day }}, касса {{ shell.cash|money }} ₽, {{ shell.level_label }}</p>
+    </div>
+  </header>
+  <div class="panel-body">
+    <p>Файл <code>prilavok-state.json</code> содержит все таблицы игры и подходит для переноса партии на другое устройство или после сброса временного диска.</p>
+    <a class="btn" href="/state/export.json" download>Скачать JSON</a>
+  </div>
+</section>
+
+<section class="panel state-panel">
+  <header class="panel-head">
+    <div>
+      <span class="card-kicker">Импорт</span>
+      <h2>Загрузить состояние</h2>
+      <p class="panel-sub">Текущая партия будет полностью заменена содержимым файла</p>
+    </div>
+  </header>
+  <div class="panel-body">
+    <form method="post" action="/state/import" enctype="multipart/form-data">
+      <label class="automation-field">
+        <span>JSON-файл состояния</span>
+        <input class="field state-file" type="file" name="file" accept=".json,application/json" required>
+      </label>
+      <p class="state-actions"><button class="btn" type="submit">Импортировать</button></p>
+    </form>
+  </div>
+</section>
+{% endblock %}

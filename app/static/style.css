@@ -189,6 +189,11 @@ a.nav-link:hover {
   background: var(--green);
 }
 
+.nav-link.is-active:hover {
+  color: #fffdf8;
+  background: var(--green-dark);
+}
+
 .nav-link.is-disabled {
   cursor: default;
   opacity: 0.58;
@@ -1484,8 +1489,16 @@ div.head-action > * {
 }
 
 .live-speed.is-active {
+  border-color: transparent;
+  color: #fffdf8;
   background: var(--green-dark);
   box-shadow: inset 0 0 0 2px rgba(255, 253, 248, 0.35);
+}
+
+.live-speed.is-active:hover {
+  border-color: transparent;
+  color: #fffdf8;
+  background: var(--green-dark);
 }
 
 .live-add {
@@ -2288,6 +2301,19 @@ li.is-done .acceptance-mark {
 
 .automation-field .field {
   width: 132px;
+}
+
+.automation-field .field.state-file {
+  width: min(420px, 100%);
+  padding: 8px 10px;
+}
+
+.state-panel + .state-panel {
+  margin-top: 14px;
+}
+
+.state-actions {
+  margin: 14px 0 0;
 }
 
 .automation-field-row {

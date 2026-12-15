@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -75,6 +75,12 @@ from app.services.progression import (
     buy_progression,
 )
 from app.services.report import ReportError, ReportStateError, load_report
+from app.services.state_transfer import (
+    ImportResult,
+    StateTransferError,
+    export_state,
+    import_state,
+)
 from app.services.tutorial import TutorialInputError, advance_tutorial
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -713,6 +719,69 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=400,
             )
         return render_bulk_history(request, result=result, form_days=result.days)
+
+    def render_state_transfer(
+        request: Request,
+        *,
+        result: ImportResult | None = None,
+        error: str | None = None,
+        status_code: int = 200,
+    ) -> HTMLResponse:
+        view = load_dashboard(request.app.state.db_path)
+        return templates.TemplateResponse(
+            request=request,
+            name="state.html",
+            context={
+                "project_name": "Прилавок",
+                "app_version": __version__,
+                "active_page": "state",
+                "shell": view.shell,
+                "view": view,
+                "result": result,
+                "error": error,
+            },
+            status_code=status_code,
+        )
+
+    @application.get("/state", response_class=HTMLResponse, tags=["pages"])
+    def state_page(request: Request) -> HTMLResponse:
+        """Show JSON export/import controls for the whole game state."""
+        return render_state_transfer(request)
+
+    @application.get("/state/export.json", tags=["actions"])
+    def state_export(request: Request) -> JSONResponse:
+        """Download the full game state as one JSON document."""
+        return JSONResponse(
+            content=export_state(request.app.state.db_path),
+            headers={
+                "Content-Disposition": (
+                    'attachment; filename="prilavok-state.json"'
+                )
+            },
+        )
+
+    @application.post(
+        "/state/import", response_class=HTMLResponse, tags=["actions"]
+    )
+    async def state_import(
+        request: Request,
+        file: UploadFile | None = File(None),  # noqa: B008
+    ) -> HTMLResponse:
+        """Replace the game state from an uploaded JSON export."""
+        if file is None:
+            return render_state_transfer(
+                request,
+                error="Выберите JSON-файл состояния и попробуйте снова.",
+                status_code=400,
+            )
+        raw = await file.read()
+        try:
+            result = import_state(request.app.state.db_path, raw=raw)
+        except StateTransferError as exc:
+            return render_state_transfer(
+                request, error=str(exc), status_code=400
+            )
+        return render_state_transfer(request, result=result)
 
     def render_model(
         request: Request,
