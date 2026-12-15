@@ -142,8 +142,15 @@ def import_state(
             raise StateTransferInputError(
                 "Файл не импортирован: в нём нет сохранённой игры."
             )
+        try:
+            day = int(game["day"])
+            cash = int(game["cash"])
+            level = int(game["level"])
+        except (TypeError, ValueError) as exc:
+            raise StateTransferInputError(
+                "Файл не импортирован: в строке игры некорректные значения."
+            ) from exc
         _reset_sequences(conn)
-        day = int(game["day"])
         conn.execute(
             """
             INSERT INTO events (day, kind, title, detail)
@@ -154,8 +161,8 @@ def import_state(
         )
         return ImportResult(
             day=day,
-            cash=int(game["cash"]),
-            level=int(game["level"]),
+            cash=cash,
+            level=level,
             tables=len(TABLE_ORDER),
             rows=total_rows,
         )
@@ -188,6 +195,12 @@ def _parse_document(raw: bytes) -> dict[str, list[dict[str, object]]]:
             f"В файле есть неизвестные таблицы: {', '.join(sorted(unknown))}."
         )
     parsed: dict[str, list[dict[str, object]]] = {}
+    missing = [table for table in TABLE_ORDER if table not in tables]
+    if missing:
+        raise StateTransferInputError(
+            "В файле нет таблиц состояния: "
+            f"{', '.join(missing)}. Скачайте полный экспорт игры заново."
+        )
     for table in TABLE_ORDER:
         rows = tables.get(table, [])
         if not isinstance(rows, list) or not all(

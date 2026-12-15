@@ -123,6 +123,34 @@ def test_broken_foreign_key_is_rejected_without_changes(demo_db: Path) -> None:
     assert _snapshot(demo_db) == before
 
 
+def test_document_with_only_game_table_is_rejected(demo_db: Path) -> None:
+    document = export_state(demo_db)
+    tables = document["tables"]
+    assert isinstance(tables, dict)
+    document["tables"] = {"game": tables["game"]}
+    raw = json.dumps(document).encode("utf-8")
+    before = _snapshot(demo_db)
+
+    with pytest.raises(StateTransferInputError, match="нет таблиц"):
+        import_state(demo_db, raw=raw)
+
+    assert _snapshot(demo_db) == before
+
+
+def test_invalid_game_values_are_rejected(demo_db: Path) -> None:
+    document = export_state(demo_db)
+    tables = document["tables"]
+    assert isinstance(tables, dict)
+    tables["game"][0]["cash"] = "не число"
+    raw = json.dumps(document).encode("utf-8")
+    before = _snapshot(demo_db)
+
+    with pytest.raises(StateTransferInputError, match="некорректные значения"):
+        import_state(demo_db, raw=raw)
+
+    assert _snapshot(demo_db) == before
+
+
 def test_http_export_and_import(demo_db: Path, tmp_path: Path) -> None:
     source_app = create_app(demo_db)
     target_path = tmp_path / "state-http.db"
