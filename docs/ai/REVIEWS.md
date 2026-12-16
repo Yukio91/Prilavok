@@ -42,3 +42,4 @@
 | T31 | feat/T31-screenshots | 8a5716c | ses_d8f5af57affeRmJ2uyTpu0ghsh | approved | APPROVE | 2026-12-13 |
 | T32 | feat/T32-state-transfer | 04c0c1a | ses_d84a01ee4ffeoyMcJUI4wxS8w5 | approved | APPROVE | 2026-12-16 |
 | T33 | feat/T33-first-screen | d5e1a27 | ses_d825b4947ffeHM7m5D7pO1pJPA | approved | APPROVE | 2026-12-16 |
+| T34 | feat/T34-level-gates | c718a4f | ses_d8207db2fffe9rocymHMg70lMs | pending | — | 2026-12-16 |
