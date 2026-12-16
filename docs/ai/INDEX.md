@@ -46,3 +46,4 @@
 | 2026-12-16 | T40 | [2026-12-16-t40-tutorial-drawer.md](2026-12-16-t40-tutorial-drawer.md) | Туториал в плавающий дровер, ревью |
 | 2026-12-16 | T41 | [2026-12-16-t41-catalog-tag.md](2026-12-16-t41-catalog-tag.md) | Тег KPI каталога, регрессионный тест, ревью |
 | 2026-12-16 | T42 | [2026-12-16-t42-pythonanywhere.md](2026-12-16-t42-pythonanywhere.md) | Деплой на PythonAnywhere, сокет-смоук, ревью |
+| 2026-12-16 | T43 | [2026-12-16-t43-screenshots-readme.md](2026-12-16-t43-screenshots-readme.md) | Свежие скриншоты, общий запуск в README, ревью |

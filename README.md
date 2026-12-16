@@ -48,13 +48,14 @@
 
 ```bash
 cd Prilavok                                  # каталог проекта
-python3 -m venv .venv
-source .venv/bin/activate                     # Windows: .venv\Scripts\activate
+python3 -m venv .venv                         # Windows: python -m venv .venv
+source .venv/bin/activate                     # Windows cmd: .venv\Scripts\activate
+                                             # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt           # или requirements.txt без dev-инструментов
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Открыть <http://localhost:8000>. Нужен Python 3.12; на 3.10+ команды те же.
+Открыть <http://localhost:8000>. Проверено на Python 3.12; подойдёт 3.10+.
 
 - База: `data/prilavok.db` (переопределяется `APP_DB_PATH`), состояние
   только в SQLite, переживает рестарт процесса.
