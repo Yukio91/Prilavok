@@ -1,5 +1,6 @@
 """CSV catalog import: validation, atomicity, listings, and initial weights."""
 
+import re
 from io import BytesIO
 from pathlib import Path
 
@@ -233,6 +234,12 @@ def test_catalog_http_upload_and_missing_file(demo_db: Path) -> None:
     assert 'href="/catalog"' in page.text
     assert 'aria-current="page"' in page.text
     assert 'enctype="multipart/form-data"' in page.text
+    categories_kpi = re.search(
+        r'<span class="kpi-label">Категорий</span>\s*'
+        r'<strong class="kpi-value">\d+</strong>',
+        page.text,
+    )
+    assert categories_kpi is not None
 
     assert missing.status_code == 400
     assert "Выберите CSV-файл" in missing.text
