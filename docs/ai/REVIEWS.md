@@ -49,3 +49,4 @@
 | T38 | feat/T38-kpi-row | 82936eb | ses_d812a89ccffe9u7B1m02uwabJw | approved | APPROVE | 2026-12-16 |
 | T39 | feat/T39-panel-order | d69ec26 | ses_d811b1572ffemI36swzJ0CKcZl | approved | APPROVE | 2026-12-16 |
 | T40 | feat/T40-tutorial-drawer | 62bb6e3 | ses_d810df508ffeTV6kKL9NznSBJt | approved | APPROVE | 2026-12-16 |
+| T41 | feat/T41-catalog-tag | 7c54d1c | ses_d80bfc22cffetTgmr5dW1nWgd1 | pending | — | 2026-12-16 |
