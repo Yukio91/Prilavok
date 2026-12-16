@@ -228,23 +228,18 @@
 </section>
 
 {% if view.tutorial and not view.tutorial.done %}
-<section class="panel tutorial-panel" id="tutorial" aria-labelledby="tutorial-title">
-  <header class="panel-head tutorial-head">
-    <div>
-      <span class="card-kicker">Обучение · шаг {{ view.tutorial.step_number }} из {{ view.tutorial.total_steps }}</span>
-      <ol class="tutorial-dots" aria-hidden="true">
-        {% for i in range(view.tutorial.total_steps) %}
-        <li class="{% if i < view.tutorial.step %}is-done{% elif i == view.tutorial.step %}is-current{% endif %}"></li>
-        {% endfor %}
-      </ol>
-    </div>
-    <form method="post" action="/tutorial/step">
-      <input type="hidden" name="action" value="skip">
-      <button class="btn-small btn-reset" type="submit">Пропустить обучение</button>
-    </form>
-  </header>
+<details class="tutorial-drawer" id="tutorial" open>
+  <summary class="tutorial-summary">
+    <span class="card-kicker">Обучение · шаг {{ view.tutorial.step_number }} из {{ view.tutorial.total_steps }}</span>
+    <span class="tutorial-summary-hint">Свернуть или развернуть</span>
+  </summary>
 
-  <div class="panel-body tutorial-body">
+  <div class="tutorial-body">
+    <ol class="tutorial-dots" aria-hidden="true">
+      {% for i in range(view.tutorial.total_steps) %}
+      <li class="{% if i < view.tutorial.step %}is-done{% elif i == view.tutorial.step %}is-current{% endif %}"></li>
+      {% endfor %}
+    </ol>
     {% if view.tutorial.step == 0 %}
     <h2 id="tutorial-title">Цель и цикл дня</h2>
     <ul>
@@ -293,8 +288,12 @@
         <button class="btn" type="submit">{% if view.tutorial.is_last %}Завершить обучение{% else %}Далее{% endif %}</button>
       </form>
     </div>
+    <form class="tutorial-skip" method="post" action="/tutorial/step">
+      <input type="hidden" name="action" value="skip">
+      <button class="btn-small btn-reset" type="submit">Пропустить обучение</button>
+    </form>
   </div>
-</section>
+</details>
 {% endif %}
 
 {% if owner_action %}
