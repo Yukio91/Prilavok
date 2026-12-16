@@ -646,36 +646,6 @@
     <section class="panel">
       <header class="panel-head">
         <div>
-          <span class="card-kicker">Контекст</span>
-          <h2>Условия дня</h2>
-        </div>
-      </header>
-      <div class="panel-body">
-        <dl class="facts">
-          <div>
-            <dt>Сезон</dt>
-            <dd>{{ view.season_label }}</dd>
-          </div>
-          <div>
-            <dt>Множитель</dt>
-            <dd>×{{ '%.2f'|format(view.season_factor)|replace('.', ',') }}</dd>
-          </div>
-          <div>
-            <dt>Полки</dt>
-            <dd>{{ view.totals.sku_count }} SKU</dd>
-          </div>
-          <div>
-            <dt>Акции</dt>
-            <dd>{{ view.totals.promo_count }}</dd>
-          </div>
-        </dl>
-        <p class="hint">Сезонность и промо уже входят в прогноз спроса.</p>
-      </div>
-    </section>
-
-    <section class="panel">
-      <header class="panel-head">
-        <div>
           <span class="card-kicker">{{ view.yesterday_title }}</span>
           <h2>{% if view.yesterday %}День {{ view.yesterday.day }}{% else %}Нет отчёта{% endif %}</h2>
         </div>
