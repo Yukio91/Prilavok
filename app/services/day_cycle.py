@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import connection, fetch_one, resolve_db_path
+from app.domain.automation import ORDER_MIN_LEVEL
 from app.domain.calendar import Season, season_for_day
 from app.formatting import format_money
 from app.services.automation import (
@@ -114,7 +115,10 @@ def start_next_day(db_path: str | Path | None = None) -> NextDayResult:
                 start_cash=start_cash,
                 reset_promos=reset_promos,
                 kept_manual_promos=kept_manual_promos,
-                order_enabled=int(game["auto_order_enabled"]) == 1,
+                order_enabled=(
+                    int(game["auto_order_enabled"]) == 1
+                    and int(game["level"]) >= ORDER_MIN_LEVEL
+                ),
                 promo_enabled=int(game["auto_promo_enabled"]) == 1,
             ),
         )

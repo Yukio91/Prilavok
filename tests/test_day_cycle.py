@@ -137,6 +137,8 @@ def test_auto_promos_are_cleared_and_manual_promos_kept(evening_db: Path) -> Non
 
 def test_enabled_automation_buys_stock_and_writes_events(evening_db: Path) -> None:
     set_automation(evening_db, order=True, promo=True)
+    with connection(evening_db) as conn:
+        conn.execute("UPDATE game SET level = 2 WHERE id = 1")
 
     result = start_next_day(evening_db)
 
@@ -194,7 +196,8 @@ def test_enabled_but_idle_automation_is_not_reported_as_worked(
             SET auto_order_enabled = 1,
                 auto_order_target_days = 0.5,
                 auto_promo_enabled = 1,
-                auto_promo_trigger_days = 30
+                auto_promo_trigger_days = 30,
+                level = 2
             WHERE id = 1
             """
         )
@@ -227,7 +230,8 @@ def test_next_day_does_not_buy_progression_automatically(evening_db: Path) -> No
     result = start_next_day(evening_db)
 
     assert result.automation.rent == 150
-    assert result.automation.orders_total > 0
+    assert result.automation.order_enabled is False
+    assert result.automation.orders_total == 0
 
     with connection(evening_db) as conn:
         store = fetch_one(conn, "SELECT * FROM stores ORDER BY id LIMIT 1")

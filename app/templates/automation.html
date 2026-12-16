@@ -4,6 +4,7 @@
 
 {% block content %}
 {% set enabled_count = (1 if view.settings.order_enabled else 0) + (1 if view.settings.promo_enabled else 0) %}
+{% set order_locked = view.shell.level < 2 %}
 <section class="page-head page-head-compact">
   <div class="page-head-main">
     <p class="eyebrow">День {{ view.shell.day }} · {{ view.shell.phase_label }} · {{ view.shell.level_label }}</p>
@@ -70,10 +71,18 @@
 {% endif %}
 
 <section class="kpi-grid" aria-label="Состояние автоматизации">
-  <article class="kpi-card {% if view.settings.order_enabled %}is-good{% endif %}">
+  <article class="kpi-card {% if view.settings.order_enabled and not order_locked %}is-good{% endif %}">
     <span class="kpi-label">Автозаказ</span>
-    <strong class="kpi-value">{% if view.settings.order_enabled %}Включён{% else %}Выключен{% endif %}</strong>
-    <span class="kpi-note">Цель запаса {{ '%g'|format(view.settings.target_days)|replace('.', ',') }} дн.</span>
+    <strong class="kpi-value">
+      {% if order_locked %}Со 2 уровня{% elif view.settings.order_enabled %}Включён{% else %}Выключен{% endif %}
+    </strong>
+    <span class="kpi-note">
+      {% if order_locked %}
+      Откроется после развития до «Магазина»
+      {% else %}
+      Цель запаса {{ '%g'|format(view.settings.target_days)|replace('.', ',') }} дн.
+      {% endif %}
+    </span>
   </article>
 
   <article class="kpi-card">
@@ -107,19 +116,25 @@
           <h2>Автозаказ</h2>
           <p class="panel-sub">Докупает товар до целевого запаса в пределах свободной кассы</p>
         </div>
-        <span class="badge {% if view.settings.order_enabled %}badge-green{% else %}badge-neutral{% endif %}">
-          {% if view.settings.order_enabled %}включён{% else %}выключен{% endif %}
+        <span class="badge {% if order_locked or not view.settings.order_enabled %}badge-neutral{% else %}badge-green{% endif %}">
+          {% if order_locked %}со 2 уровня{% elif view.settings.order_enabled %}включён{% else %}выключен{% endif %}
         </span>
       </header>
 
       <div class="panel-body automation-card-body">
+        {% if order_locked %}
+        <p class="automation-note">
+          Автозаказ откроется со 2 уровня «Магазин». Сейчас полки докупаются
+          вручную в «Управлении», а автопромо уже доступно.
+        </p>
+        {% endif %}
         <label class="automation-toggle">
           <input
             type="checkbox"
             name="order_enabled"
             value="on"
-            {% if view.settings.order_enabled %}checked{% endif %}
-            {% if not view.can_edit %}disabled{% endif %}
+            {% if view.settings.order_enabled and not order_locked %}checked{% endif %}
+            {% if not view.can_edit or order_locked %}disabled{% endif %}
           >
           <span class="automation-switch" aria-hidden="true"></span>
           <span class="automation-toggle-text">

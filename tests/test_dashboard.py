@@ -35,6 +35,8 @@ def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
     assert 'class="goal-strip' in text
     assert "Сеть из двух точек и 100 000 ₽" in text
     assert text.count('id="live-panel"') == 1
+    assert 'href="/demo/history"' in text
+    assert "Симуляция · до 30 дней" in text
     goal_at = text.index("goal-strip")
     live_at = text.index('id="live-panel"')
     kpi_at = text.index('class="kpi-grid"')

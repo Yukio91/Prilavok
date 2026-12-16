@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
+from app.domain.automation import ORDER_MIN_LEVEL
 from app.services.dashboard import LEVEL_LABELS, PHASE_LABELS, LayoutState
 
 MIN_RULE_DAYS = 0.5
@@ -164,6 +165,11 @@ def save_automation_settings(
         if str(game["outcome"]) != "active":
             raise AutomationSettingsStateError(
                 "Партия завершена. Начните новую партию, чтобы менять правила."
+            )
+        if order_enabled and int(game["level"]) < ORDER_MIN_LEVEL:
+            raise AutomationSettingsInputError(
+                "Автозаказ откроется со 2 уровня «Магазин». "
+                "Сейчас доступны автопромо и ручная закупка."
             )
 
         target_days = _parse_days(
