@@ -35,12 +35,12 @@
     {% set cash_percent = [view.goal.cash * 100 // (view.goal.goal_cash or 1), 100]|min %}
     <div class="head-goal{% if not view.goal.is_active %} is-final{% endif %}">
       <div class="head-goal-meter">
-        <span>Сеть · {{ view.goal.level }}/3</span>
-        <div class="meter"><span style="width: {{ net_percent }}%"></span></div>
+        <span id="goal-net-label">Сеть · {{ view.goal.level }}/3</span>
+        <div class="meter" role="progressbar" aria-labelledby="goal-net-label" aria-valuemin="0" aria-valuemax="3" aria-valuenow="{{ view.goal.level }}"><span style="width: {{ net_percent }}%"></span></div>
       </div>
       <div class="head-goal-meter">
-        <span>Касса · {{ view.goal.cash|money }} / {{ view.goal.goal_cash|money }} ₽</span>
-        <div class="meter"><span style="width: {{ cash_percent }}%"></span></div>
+        <span id="goal-cash-label">Касса · {{ view.goal.cash|money }} / {{ view.goal.goal_cash|money }} ₽</span>
+        <div class="meter" role="progressbar" aria-labelledby="goal-cash-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ cash_percent }}"><span style="width: {{ cash_percent }}%"></span></div>
       </div>
       <span class="head-goal-note">
         {% if view.goal.is_won %}
@@ -254,7 +254,7 @@
     <ul>
       <li>В панели «Развитие» справа магазин и вторую точку нужно <strong>открыть кнопкой за взнос</strong>, когда выполнены день и касса. Взнос виден в отчёте и сверке.</li>
       <li>После открытия трафик растёт, но аренда тоже: не тратьте всю кассу на развитие в ущерб запасу.</li>
-      <li>Следите за целью партии в той же панели. Не успели к вечеру дня {{ view.goal.goal_day }} — партия завершится, и можно будет начать заново.</li>
+      <li>Следите за целью партии в шапке: сеть N/3, касса к 100 000 ₽ и остаток дней. Не успели к вечеру дня {{ view.goal.goal_day }} — партия завершится, и можно будет начать заново.</li>
     </ul>
     {% endif %}
 
@@ -621,38 +621,6 @@
         {% else %}
         <p class="hint">Уровень откроется кнопкой после выполнения всех условий; взнос спишется с кассы.</p>
         {% endif %}
-        {% endif %}
-
-        {% if view.goal %}
-        <div class="goal-box">
-          <div class="goal-head">
-            <span>Цель партии</span>
-            <strong>Сеть + {{ view.goal.goal_cash|money }} ₽</strong>
-          </div>
-          <p>
-            К вечеру дня {{ view.goal.goal_day }} нужен уровень 3 и касса не
-            меньше {{ view.goal.goal_cash|money }} ₽.
-          </p>
-          <dl class="facts goal-facts">
-            <div>
-              <dt>Осталось дней</dt>
-              <dd>{% if view.goal.days_left == 0 %}сегодня{% else %}{{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }}{% endif %}</dd>
-            </div>
-            <div>
-              <dt>Касса</dt>
-              <dd>{{ view.shell.cash|money }} / {{ view.goal.goal_cash|money }} ₽</dd>
-            </div>
-            <div>
-              <dt>Сеть</dt>
-              <dd>{% if view.goal.level_met %}готова{% else %}уровень {{ view.shell.level }} из 3{% endif %}</dd>
-            </div>
-          </dl>
-          {% if not view.goal.is_active %}
-          <form method="post" action="/game/restart">
-            <button class="btn btn-wide" type="submit">Начать новую партию</button>
-          </form>
-          {% endif %}
-        </div>
         {% endif %}
       </div>
     </section>

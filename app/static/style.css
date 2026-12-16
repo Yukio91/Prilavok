@@ -1904,36 +1904,6 @@ li.is-done .acceptance-mark {
   line-height: 1.4;
 }
 
-.goal-box {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-}
-
-.goal-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 11px;
-}
-
-.goal-head span {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.goal-box p {
-  margin: 7px 0 10px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.goal-facts {
-  margin-bottom: 12px;
-}
-
 .progress-buy {
   margin-top: 12px;
 }
