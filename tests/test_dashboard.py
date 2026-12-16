@@ -25,6 +25,22 @@ def demo_db(tmp_path: Path) -> Path:
     return path
 
 
+def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        page = client.get("/")
+
+    assert page.status_code == 200
+    text = page.text
+    assert 'class="goal-strip' in text
+    assert "Сеть из двух точек и 100 000 ₽" in text
+    assert text.count('id="live-panel"') == 1
+    goal_at = text.index("goal-strip")
+    live_at = text.index('id="live-panel"')
+    kpi_at = text.index('class="kpi-grid"')
+    assert goal_at < live_at < kpi_at
+
+
 def set_morning(db_path: Path, *, day: int, cash: int) -> None:
     """Move the open morning to the requested day and cash."""
     with connection(db_path) as conn:
