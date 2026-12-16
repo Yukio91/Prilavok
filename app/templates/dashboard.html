@@ -93,6 +93,41 @@
 </div>
 {% endif %}
 
+{% if view.goal %}
+{% set net_percent = (view.goal.level - 1) * 50 %}
+{% set cash_percent = [view.goal.cash * 100 // (view.goal.goal_cash or 1), 100]|min %}
+<section class="goal-strip{% if not view.goal.is_active %} is-final{% endif %}" aria-label="Цель партии">
+  <div class="goal-strip-main">
+    <span class="card-kicker">Цель партии</span>
+    <strong>
+      {% if view.goal.is_won %}
+      Победа: сеть построена, касса {{ view.goal.cash|money }} ₽
+      {% elif view.goal.is_lost %}
+      Поражение: к дню {{ view.goal.goal_day }} цель не достигнута
+      {% else %}
+      Сеть из двух точек и {{ view.goal.goal_cash|money }} ₽ к вечеру дня {{ view.goal.goal_day }}
+      {% endif %}
+    </strong>
+    <span class="goal-strip-note">
+      {% if view.goal.is_active %}
+      Осталось {{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }} ·
+      {% endif %}
+      сейчас уровень {{ view.goal.level }} из 3, касса {{ view.goal.cash|money }} ₽
+    </span>
+  </div>
+  <div class="goal-meters">
+    <div class="goal-meter">
+      <span>Сеть · {{ net_percent }}%</span>
+      <div class="meter"><span style="width: {{ net_percent }}%"></span></div>
+    </div>
+    <div class="goal-meter">
+      <span>Касса · {{ cash_percent }}%</span>
+      <div class="meter"><span style="width: {{ cash_percent }}%"></span></div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if started_day %}
 <section class="action-banner is-success" role="status">
   <div class="action-banner-main">
@@ -184,6 +219,8 @@
   </div>
 </section>
 {% endif %}
+
+{% include "_live_panel.html" %}
 
 {% if view.tutorial and not view.tutorial.done %}
 <section class="panel tutorial-panel" id="tutorial" aria-labelledby="tutorial-title">
@@ -322,8 +359,6 @@
   </article>
   {% endif %}
 </section>
-
-{% include "_live_panel.html" %}
 
 <section class="panel world-scene" aria-labelledby="world-scene-title">
   <div class="world-scene-copy">
