@@ -32,6 +32,7 @@ pa website create \
 - `--app-dir` указывает на корень репозитория, чтобы импортировался пакет
   `app`.
 - `${DOMAIN_SOCKET}` подставляет хостинг; uvicorn слушает Unix-сокет.
+- На EU-аккаунтах домен выглядит как `USERNAME.eu.pythonanywhere.com`.
 - ASGI-сайт в beta не появляется в веб-интерфейсе «Web»: им управляют
   через `pa website get` и `pa website reload`.
 
@@ -57,7 +58,7 @@ pa website reload --domain USERNAME.pythonanywhere.com
 
 - Логи: `/var/log/USERNAME.pythonanywhere.com.{access,error,server}.log`.
 - База: `~/Prilavok/data/prilavok.db` (переопределяется `APP_DB_PATH`).
-  Первый запрос создаёт и наполняет демо-партию.
+  При старте сайта создаётся и наполняется демо-партия.
 - Перенос партии между устройствами: страница `/state` (экспорт и импорт
   JSON).
 - Статика: в ASGI-режиме отдельные mapping'и не поддерживаются, FastAPI
