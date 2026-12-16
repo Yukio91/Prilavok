@@ -2748,10 +2748,6 @@ li.is-done .acceptance-mark {
     align-items: start;
   }
 
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .factor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2775,6 +2771,12 @@ li.is-done .acceptance-mark {
 
   .topnav-hint {
     display: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
