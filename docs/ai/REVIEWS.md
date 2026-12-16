@@ -48,3 +48,4 @@
 | T37 | feat/T37-live-hero | b6f66c4 | ses_d813a3b5effe4m6TJBxUtWUeU7 | approved | APPROVE | 2026-12-16 |
 | T38 | feat/T38-kpi-row | 82936eb | ses_d812a89ccffe9u7B1m02uwabJw | approved | APPROVE | 2026-12-16 |
 | T39 | feat/T39-panel-order | d69ec26 | ses_d811b1572ffemI36swzJ0CKcZl | approved | APPROVE | 2026-12-16 |
+| T40 | feat/T40-tutorial-drawer | 62bb6e3 | ses_d810df508ffeTV6kKL9NznSBJt | pending | — | 2026-12-16 |
