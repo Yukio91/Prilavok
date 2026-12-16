@@ -66,7 +66,7 @@
 | T39 | Порядок низа: полки, журнал, точки, владелец, вчера | P1 | done | `feat/T39-panel-order` |
 | T40 | Туториал в компактный дровер | P1 | done | `feat/T40-tutorial-drawer` |
 | T41 | Чистка несогласованного тега в каталоге | P2 | done | `feat/T41-catalog-tag` |
-| T42 | Деплой на PythonAnywhere вместо Render | P1 | review | `feat/T42-pythonanywhere` |
+| T42 | Деплой на PythonAnywhere вместо Render | P1 | done | `feat/T42-pythonanywhere` |
 
 Порядок после T13: T20 → T14 → T15 → T22 → T21 → T16 → T18.
 T20–T22 добавлены после сверки с ТЗ «От ларька до торговой сети»:
