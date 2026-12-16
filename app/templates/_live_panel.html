@@ -1,37 +1,32 @@
-<section class="panel live-panel" id="live-panel">
-  <header class="panel-head live-head">
-    <div>
-      <span class="card-kicker">Живая торговля · день {{ view.live.day }}</span>
-      <h2>Покупатели по одному</h2>
-      <p class="panel-sub">
-        {% if view.live.has_snapshot %}
-        Пришло {{ view.live.served_total }} из {{ view.live.demand_total }} ·
-        куплено {{ view.live.sold_total }} · ушло пустыми {{ view.live.lost_total }} ·
-        выручка {{ view.live.revenue_total|money }} ₽ ·
-        осталось {{ view.live.remaining_total }}
-        {% else %}
-        Первый покупатель зафиксирует снимок спроса дня и дальше пойдёт торговля
-        {% endif %}
-      </p>
+<div class="hero-live-side" id="live-panel">
+  <div class="live-controls">
+    <div class="live-speeds" role="group" aria-label="Скорость живой торговли">
+      <button class="btn-small btn-reset live-speed is-active" type="button" data-live-speed="0">Пауза</button>
+      <button class="btn-small btn-reset live-speed" type="button" data-live-speed="1">1x</button>
+      <button class="btn-small btn-reset live-speed" type="button" data-live-speed="3">3x</button>
     </div>
-    <div class="live-controls">
-      <div class="live-speeds" role="group" aria-label="Скорость живой торговли">
-        <button class="btn-small btn-reset live-speed is-active" type="button" data-live-speed="0">Пауза</button>
-        <button class="btn-small btn-reset live-speed" type="button" data-live-speed="1">1x</button>
-        <button class="btn-small btn-reset live-speed" type="button" data-live-speed="3">3x</button>
-      </div>
-      <button
-        class="btn live-add"
-        type="button"
-        hx-post="/live/buyer"
-        hx-target="#live-panel"
-        hx-swap="outerHTML"
-        {% if view.shell.outcome != 'active' or view.shell.phase != 'morning' or view.pending_event %}disabled{% endif %}
-      >+1 покупатель</button>
-    </div>
-  </header>
+    <button
+      class="btn live-add"
+      type="button"
+      hx-post="/live/buyer"
+      hx-target="#live-panel"
+      hx-swap="outerHTML"
+      {% if view.shell.outcome != 'active' or view.shell.phase != 'morning' or view.pending_event %}disabled{% endif %}
+    >+1 покупатель</button>
+  </div>
 
-  <div class="panel-body live-body">
+  <p class="live-counts">
+    {% if view.live.has_snapshot %}
+    Пришло {{ view.live.served_total }} из {{ view.live.demand_total }} ·
+    куплено {{ view.live.sold_total }} · ушло пустыми {{ view.live.lost_total }} ·
+    выручка {{ view.live.revenue_total|money }} ₽ ·
+    осталось {{ view.live.remaining_total }}
+    {% else %}
+    Первый покупатель зафиксирует снимок спроса дня и дальше пойдёт торговля
+    {% endif %}
+  </p>
+
+  <div class="live-body">
     {% if live_error %}
     <p class="live-error" role="alert">{{ live_error }}</p>
     {% endif %}
@@ -94,4 +89,4 @@
     <p class="live-hint">Сначала выберите вариант утреннего события выше — потом придут покупатели.</p>
     {% endif %}
   </div>
-</section>
+</div>
