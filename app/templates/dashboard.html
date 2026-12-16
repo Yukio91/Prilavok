@@ -95,7 +95,7 @@
 
 {% if view.goal %}
 {% set net_percent = (view.goal.level - 1) * 50 %}
-{% set cash_percent = [view.goal.cash * 100 // view.goal.goal_cash, 100]|min %}
+{% set cash_percent = [view.goal.cash * 100 // (view.goal.goal_cash or 1), 100]|min %}
 <section class="goal-strip{% if not view.goal.is_active %} is-final{% endif %}" aria-label="Цель партии">
   <div class="goal-strip-main">
     <span class="card-kicker">Цель партии</span>

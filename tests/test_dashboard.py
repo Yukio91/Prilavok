@@ -41,6 +41,62 @@ def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
     assert goal_at < live_at < kpi_at
 
 
+def test_dashboard_goal_strip_reports_final_outcome(demo_db: Path) -> None:
+    application = create_app(demo_db)
+    with connection(demo_db) as conn:
+        conn.execute(
+            "UPDATE game SET outcome = 'won', outcome_day = 7, "
+            "level = 3, cash = 120000 WHERE id = 1"
+        )
+    with TestClient(application) as client:
+        won = client.get("/")
+
+    with connection(demo_db) as conn:
+        conn.execute(
+            "UPDATE game SET outcome = 'lost', outcome_day = 26 WHERE id = 1"
+        )
+    with TestClient(application) as client:
+        lost = client.get("/")
+
+    assert won.status_code == 200
+    assert "Победа: сеть построена, касса 120 000 ₽" in won.text
+    assert "Сеть · 100%" in won.text
+    assert "Поражение: к дню 26 цель не достигнута" in lost.text
+
+
+def test_dashboard_day_event_sits_above_live_trade(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute(
+            """
+            INSERT INTO daily_events (day, code, status)
+            VALUES (4, 'supplier_delay', 'pending')
+            ON CONFLICT(day) DO UPDATE
+            SET code = excluded.code, status = 'pending'
+            """
+        )
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        page = client.get("/")
+
+    text = page.text
+    assert "Событие дня 4" in text
+    assert text.index("Событие дня 4") < text.index('id="live-panel"')
+    assert text.index('id="live-panel"') < text.index('class="kpi-grid"')
+
+
+def test_dashboard_goal_strip_tolerates_zero_goal_cash(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE game SET goal_cash = 0 WHERE id = 1")
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        page = client.get("/")
+
+    assert page.status_code == 200
+    assert "Касса · 100%" in page.text
+
+
 def set_morning(db_path: Path, *, day: int, cash: int) -> None:
     """Move the open morning to the requested day and cash."""
     with connection(db_path) as conn:
