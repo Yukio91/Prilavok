@@ -32,18 +32,24 @@ def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
 
     assert page.status_code == 200
     text = page.text
-    assert 'class="goal-strip' in text
-    assert "Сеть из двух точек и 100 000 ₽" in text
+    assert 'class="head-goal' in text
+    assert "Сеть · 1/3" in text
+    assert "Касса · 19 943 / 100 000 ₽" in text
+    assert "До вечера дня 26" in text
+    assert "22 дня" in text
+    assert 'class="goal-strip' not in text
+    assert 'class="goal-box"' not in text
+    assert "Осталось дней" not in text
     assert text.count('id="live-panel"') == 1
     assert 'href="/demo/history"' in text
     assert "Симуляция · до 30 дней" in text
-    goal_at = text.index("goal-strip")
+    goal_at = text.index("head-goal")
     live_at = text.index('id="live-panel"')
     kpi_at = text.index('class="kpi-grid"')
     assert goal_at < live_at < kpi_at
 
 
-def test_dashboard_goal_strip_reports_final_outcome(demo_db: Path) -> None:
+def test_dashboard_header_goal_reports_final_outcome(demo_db: Path) -> None:
     application = create_app(demo_db)
     with connection(demo_db) as conn:
         conn.execute(
@@ -63,9 +69,10 @@ def test_dashboard_goal_strip_reports_final_outcome(demo_db: Path) -> None:
 
     assert won.status_code == 200
     assert "Победа: сеть построена, касса 120 000 ₽" in won.text
-    assert "Сеть · 100%" in won.text
+    assert "Сеть · 3/3" in won.text
+    assert "До вечера дня" not in won.text
     assert "Поражение: к дню 26 цель не достигнута" in lost.text
-    assert "Касса · 19%" in lost.text
+    assert "Касса · 19 943 / 100 000 ₽" in lost.text
 
 
 def test_dashboard_day_event_sits_above_live_trade(demo_db: Path) -> None:
@@ -89,7 +96,7 @@ def test_dashboard_day_event_sits_above_live_trade(demo_db: Path) -> None:
     assert text.index('id="live-panel"') < text.index('class="kpi-grid"')
 
 
-def test_dashboard_goal_strip_tolerates_zero_goal_cash(demo_db: Path) -> None:
+def test_dashboard_header_goal_tolerates_zero_goal_cash(demo_db: Path) -> None:
     with connection(demo_db) as conn:
         conn.execute("UPDATE game SET goal_cash = 0 WHERE id = 1")
 
@@ -98,7 +105,9 @@ def test_dashboard_goal_strip_tolerates_zero_goal_cash(demo_db: Path) -> None:
         page = client.get("/")
 
     assert page.status_code == 200
-    assert "Касса · 100%" in page.text
+    assert "Касса · 19 943 / 0 ₽" in page.text
+    assert 'aria-valuenow="100"' in page.text
+    assert 'style="width: 100%"' in page.text
 
 
 def set_morning(db_path: Path, *, day: int, cash: int) -> None:
@@ -435,10 +444,13 @@ def test_evening_dashboard_shows_the_closed_day(demo_db: Path) -> None:
         response = client.get("/")
 
     assert response.status_code == 200
-    assert "Вечер" in response.text
     assert "День закрыт" in response.text
-    assert "Итог дня:" in response.text
-    assert f"После дня {report.day}" in response.text
+    head_card = response.text.split('class="head-card"', 1)[1].split("</aside>", 1)[0]
+    assert "Вечер" in head_card
+    assert "Отчёт за день" in head_card
+    assert "Следующий день" in head_card
+    assert "Итог дня" in response.text
+    assert f"День {report.day}" in response.text
     assert "Вчера:" not in response.text
 
 

@@ -362,6 +362,50 @@ a.nav-link:hover {
   font-size: 12px;
 }
 
+.head-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.head-goal-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.head-goal-meter > span {
+  flex: 0 0 auto;
+  color: rgba(255, 253, 248, 0.76);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.head-goal-meter .meter {
+  flex: 1;
+  margin: 0;
+  background: rgba(255, 253, 248, 0.22);
+}
+
+.head-goal-meter .meter span {
+  background: linear-gradient(90deg, #f0b45f, #ffd899);
+}
+
+.head-goal-note {
+  color: rgba(255, 253, 248, 0.72);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.head-goal.is-final .head-goal-note {
+  color: #fffdf8;
+  font-weight: 700;
+}
+
 .head-card-foot {
   display: flex;
   justify-content: space-between;
@@ -428,69 +472,6 @@ a.nav-link:hover {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
-}
-
-.goal-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 24px;
-  margin-bottom: 10px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
-  box-shadow: var(--shadow-soft);
-}
-
-.goal-strip-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.goal-strip-main strong {
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.goal-strip-note {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.goal-meters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.goal-meter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 150px;
-}
-
-.goal-meter > span {
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.goal-meter .meter {
-  flex: 1;
-  margin: 0;
-}
-
-.goal-strip.is-final {
-  border-color: #bfd5c8;
-  background: #f2f8f1;
 }
 
 .world-scene {
@@ -1921,36 +1902,6 @@ li.is-done .acceptance-mark {
   color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
-}
-
-.goal-box {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-}
-
-.goal-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 11px;
-}
-
-.goal-head span {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.goal-box p {
-  margin: 7px 0 10px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.goal-facts {
-  margin-bottom: 12px;
 }
 
 .progress-buy {

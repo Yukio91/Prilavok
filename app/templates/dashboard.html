@@ -26,20 +26,34 @@
 
   <aside class="head-card">
     <div class="head-card-top">
-      <span class="card-kicker">Касса</span>
-      <span class="phase-pill">{{ view.shell.phase_label }}</span>
+      <span class="card-kicker">День {{ view.shell.day }} · {{ view.shell.phase_label }}</span>
+      <span class="phase-pill">{{ view.shell.level_label }}</span>
     </div>
     <strong class="head-cash">{{ view.shell.cash|money }} ₽</strong>
-    {% if view.yesterday %}
-    <span class="head-note">{{ view.yesterday_title }}: {{ view.yesterday.net_profit|signed_money }} ₽ чистой прибыли</span>
-    {% else %}
-    <span class="head-note">Стартовый капитал</span>
-    {% endif %}
-    <div class="head-card-foot">
-      <span>{% if view.yesterday %}После дня {{ view.yesterday.day }}{% else %}Первый день{% endif %}</span>
-      <span>{{ view.shell.level_label }}</span>
+    {% if view.goal %}
+    {% set net_percent = [view.goal.level * 100 // 3, 100]|min %}
+    {% set cash_percent = [view.goal.cash * 100 // (view.goal.goal_cash or 1), 100]|min %}
+    <div class="head-goal{% if not view.goal.is_active %} is-final{% endif %}">
+      <div class="head-goal-meter">
+        <span id="goal-net-label">Сеть · {{ view.goal.level }}/3</span>
+        <div class="meter" role="progressbar" aria-labelledby="goal-net-label" aria-valuemin="0" aria-valuemax="3" aria-valuenow="{{ view.goal.level }}"><span style="width: {{ net_percent }}%"></span></div>
+      </div>
+      <div class="head-goal-meter">
+        <span id="goal-cash-label">Касса · {{ view.goal.cash|money }} / {{ view.goal.goal_cash|money }} ₽</span>
+        <div class="meter" role="progressbar" aria-labelledby="goal-cash-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ cash_percent }}"><span style="width: {{ cash_percent }}%"></span></div>
+      </div>
+      <span class="head-goal-note">
+        {% if view.goal.is_won %}
+        Победа: сеть построена, касса {{ view.goal.cash|money }} ₽
+        {% elif view.goal.is_lost %}
+        Поражение: к дню {{ view.goal.goal_day }} цель не достигнута
+        {% else %}
+        До вечера дня {{ view.goal.goal_day }} · осталось
+        {{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }}
+        {% endif %}
+      </span>
     </div>
-
+    {% endif %}
     {% if view.shell.outcome != 'active' %}
     <form class="head-action" method="post" action="/game/restart">
       <button class="btn btn-day" type="submit">Начать новую партию</button>
@@ -92,41 +106,6 @@
   </div>
   <button class="toast-close" type="button" data-toast-close aria-label="Закрыть уведомление">×</button>
 </div>
-{% endif %}
-
-{% if view.goal %}
-{% set net_percent = (view.goal.level - 1) * 50 %}
-{% set cash_percent = [view.goal.cash * 100 // (view.goal.goal_cash or 1), 100]|min %}
-<section class="goal-strip{% if not view.goal.is_active %} is-final{% endif %}" aria-label="Цель партии">
-  <div class="goal-strip-main">
-    <span class="card-kicker">Цель партии</span>
-    <strong>
-      {% if view.goal.is_won %}
-      Победа: сеть построена, касса {{ view.goal.cash|money }} ₽
-      {% elif view.goal.is_lost %}
-      Поражение: к дню {{ view.goal.goal_day }} цель не достигнута
-      {% else %}
-      Сеть из двух точек и {{ view.goal.goal_cash|money }} ₽ к вечеру дня {{ view.goal.goal_day }}
-      {% endif %}
-    </strong>
-    <span class="goal-strip-note">
-      {% if view.goal.is_active %}
-      Осталось {{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }} ·
-      {% endif %}
-      сейчас уровень {{ view.goal.level }} из 3, касса {{ view.goal.cash|money }} ₽
-    </span>
-  </div>
-  <div class="goal-meters">
-    <div class="goal-meter">
-      <span>Сеть · {{ net_percent }}%</span>
-      <div class="meter"><span style="width: {{ net_percent }}%"></span></div>
-    </div>
-    <div class="goal-meter">
-      <span>Касса · {{ cash_percent }}%</span>
-      <div class="meter"><span style="width: {{ cash_percent }}%"></span></div>
-    </div>
-  </div>
-</section>
 {% endif %}
 
 {% if started_day %}
@@ -275,7 +254,7 @@
     <ul>
       <li>В панели «Развитие» справа магазин и вторую точку нужно <strong>открыть кнопкой за взнос</strong>, когда выполнены день и касса. Взнос виден в отчёте и сверке.</li>
       <li>После открытия трафик растёт, но аренда тоже: не тратьте всю кассу на развитие в ущерб запасу.</li>
-      <li>Следите за целью партии в той же панели. Не успели к вечеру дня {{ view.goal.goal_day }} — партия завершится, и можно будет начать заново.</li>
+      <li>Следите за целью партии в шапке: сеть N/3, касса к 100 000 ₽ и остаток дней. Не успели к вечеру дня {{ view.goal.goal_day }} — партия завершится, и можно будет начать заново.</li>
     </ul>
     {% endif %}
 
@@ -642,38 +621,6 @@
         {% else %}
         <p class="hint">Уровень откроется кнопкой после выполнения всех условий; взнос спишется с кассы.</p>
         {% endif %}
-        {% endif %}
-
-        {% if view.goal %}
-        <div class="goal-box">
-          <div class="goal-head">
-            <span>Цель партии</span>
-            <strong>Сеть + {{ view.goal.goal_cash|money }} ₽</strong>
-          </div>
-          <p>
-            К вечеру дня {{ view.goal.goal_day }} нужен уровень 3 и касса не
-            меньше {{ view.goal.goal_cash|money }} ₽.
-          </p>
-          <dl class="facts goal-facts">
-            <div>
-              <dt>Осталось дней</dt>
-              <dd>{% if view.goal.days_left == 0 %}сегодня{% else %}{{ view.goal.days_left }} {{ view.goal.days_left|plural('день', 'дня', 'дней') }}{% endif %}</dd>
-            </div>
-            <div>
-              <dt>Касса</dt>
-              <dd>{{ view.shell.cash|money }} / {{ view.goal.goal_cash|money }} ₽</dd>
-            </div>
-            <div>
-              <dt>Сеть</dt>
-              <dd>{% if view.goal.level_met %}готова{% else %}уровень {{ view.shell.level }} из 3{% endif %}</dd>
-            </div>
-          </dl>
-          {% if not view.goal.is_active %}
-          <form method="post" action="/game/restart">
-            <button class="btn btn-wide" type="submit">Начать новую партию</button>
-          </form>
-          {% endif %}
-        </div>
         {% endif %}
       </div>
     </section>

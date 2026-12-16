@@ -172,9 +172,9 @@ def test_dashboard_shows_goal_and_paid_progression_http(demo_db: Path) -> None:
         )
 
     assert page.status_code == 200
-    assert "Цель партии" in page.text
+    assert "Сеть · 1/3" in page.text
     assert "100 000 ₽" in page.text
-    assert "вечеру дня 26" in page.text
+    assert "До вечера дня 26" in page.text
 
     assert too_early.status_code == 400
     assert "Развитие не открыто" in too_early.text
