@@ -52,6 +52,22 @@ def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
     assert text.index("world-art") < kpi_at
 
 
+def test_dashboard_side_keeps_points_owner_and_yesterday_in_order(
+    demo_db: Path,
+) -> None:
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        page = client.get("/")
+
+    text = page.text
+    assert "Условия дня" not in text
+    side = text.split('class="dashboard-side"', 1)[1]
+    points_at = side.index("Точки продаж")
+    owner_at = side.index("Деньги владельца")
+    yesterday_at = side.index("Полный отчёт")
+    assert points_at < owner_at < yesterday_at
+
+
 def test_dashboard_header_goal_reports_final_outcome(demo_db: Path) -> None:
     application = create_app(demo_db)
     with connection(demo_db) as conn:
