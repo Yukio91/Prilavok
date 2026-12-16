@@ -53,7 +53,8 @@ def test_dashboard_goal_strip_reports_final_outcome(demo_db: Path) -> None:
 
     with connection(demo_db) as conn:
         conn.execute(
-            "UPDATE game SET outcome = 'lost', outcome_day = 26 WHERE id = 1"
+            "UPDATE game SET outcome = 'lost', outcome_day = 26, "
+            "level = 1, cash = 19943 WHERE id = 1"
         )
     with TestClient(application) as client:
         lost = client.get("/")
@@ -62,6 +63,7 @@ def test_dashboard_goal_strip_reports_final_outcome(demo_db: Path) -> None:
     assert "Победа: сеть построена, касса 120 000 ₽" in won.text
     assert "Сеть · 100%" in won.text
     assert "Поражение: к дню 26 цель не достигнута" in lost.text
+    assert "Касса · 19%" in lost.text
 
 
 def test_dashboard_day_event_sits_above_live_trade(demo_db: Path) -> None:
