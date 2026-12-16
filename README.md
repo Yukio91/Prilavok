@@ -66,10 +66,9 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## Деплой
 
-Blueprint `render.yaml` (Python 3.12.7, health `/health`): в Render —
-**New → Blueprint** с этим репозиторием. Подтверждённого публичного URL пока
-нет: деплой выполняется из аккаунта владельца. На free-плане диск временный —
-SQLite живёт в пределах жизни инстанса и может сброситься при рестарте/деплое.
+Хостинг — PythonAnywhere, ASGI-сайт (beta): uvicorn на Unix-сокете,
+SQLite на постоянном диске. Пошагово: `docs/DEPLOY_PYTHONANYWHERE.md`.
+Публичного URL пока нет: деплой выполняется из аккаунта владельца.
 
 ## Ограничения
 
