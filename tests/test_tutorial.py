@@ -63,9 +63,12 @@ def test_dashboard_tutorial_flow_and_reopen(demo_db: Path) -> None:
     with TestClient(application) as client:
         first = client.get("/")
         assert first.status_code == 200
+        assert 'class="tutorial-drawer"' in first.text
+        assert "<details" in first.text
         assert "Обучение · шаг 1 из 5" in first.text
         assert "Цель и цикл дня" in first.text
         assert "Закрыть день" in first.text
+        assert "Пропустить обучение" in first.text
         assert 'action="/tutorial/reset"' in first.text
 
         nxt = client.post(
