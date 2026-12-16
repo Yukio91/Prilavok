@@ -47,6 +47,9 @@ def test_dashboard_orders_goal_live_and_kpi_first(demo_db: Path) -> None:
     live_at = text.index('id="live-panel"')
     kpi_at = text.index('class="kpi-grid"')
     assert goal_at < live_at < kpi_at
+    hero_at = text.index('class="panel hero-live"')
+    assert hero_at < live_at
+    assert text.index("world-art") < kpi_at
 
 
 def test_dashboard_header_goal_reports_final_outcome(demo_db: Path) -> None:
@@ -321,7 +324,7 @@ def test_dashboard_page_renders_the_filled_demo(demo_db: Path) -> None:
     assert "−10%" in text
     assert "Игровой мир" in text
     assert "Один ларёк на улице" in text
-    assert "world-scene" in text
+    assert "hero-live" in text
     assert "world-art" in text
     assert "ещё 10 057 ₽" in text
     assert "Управление" in text
