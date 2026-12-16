@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
 from app.domain.automation import (
+    ORDER_MIN_LEVEL,
     AutomationListing,
     AutomationScope,
     OrderPlan,
@@ -130,7 +131,10 @@ def run_automation_locked(conn: sqlite3.Connection) -> AutomationResult:
     day = int(day_row["day"])
     cash_before = int(game["cash"])
     rent = sum(int(store["rent_per_day"]) for store in stores)
-    order_enabled = int(game["auto_order_enabled"]) == 1
+    order_enabled = (
+        int(game["auto_order_enabled"]) == 1
+        and int(game["level"]) >= ORDER_MIN_LEVEL
+    )
     promo_enabled = int(game["auto_promo_enabled"]) == 1
     cash_reserve = _game_int(game, "auto_cash_reserve")
     budget = max(0, cash_before - rent - cash_reserve)

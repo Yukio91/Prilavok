@@ -19,6 +19,7 @@ def demo_db(tmp_path: Path) -> Path:
     with connection(path) as conn:
         conn.execute("UPDATE weights SET value = 1.0, updated_day = 4")
         conn.execute("DELETE FROM events WHERE day = 4 AND kind = 'weight'")
+        conn.execute("UPDATE game SET level = 2 WHERE id = 1")
     return path
 
 
@@ -587,6 +588,26 @@ def test_disabled_automation_is_a_noop(demo_db: Path) -> None:
     assert result.promos == ()
     assert result.cash_after == result.cash_before
     assert snapshot(demo_db) == before
+
+
+def test_auto_order_is_skipped_below_level_two(demo_db: Path) -> None:
+    only_products(demo_db, "BREAD")
+    set_stock(demo_db, "BREAD", 0)
+    enable_order(demo_db)
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE game SET level = 1 WHERE id = 1")
+
+    result = run_automation(demo_db)
+
+    assert result.order_enabled is False
+    assert result.orders == ()
+    assert result.orders_total == 0
+    with connection(demo_db) as conn:
+        purchases = fetch_one(
+            conn, "SELECT COUNT(*) AS n FROM purchases WHERE day = 4"
+        )
+    assert purchases is not None
+    assert int(purchases["n"]) == 0
 
 
 def test_automation_requires_the_morning_phase(demo_db: Path) -> None:

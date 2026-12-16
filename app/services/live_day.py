@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.db import connection, fetch_all, fetch_one, resolve_db_path
+from app.domain.automation import ORDER_MIN_LEVEL
 from app.domain.demand import apply_discount
 from app.domain.simulation import ListingInput, simulate_day
 from app.domain.truth import true_strengths
@@ -264,6 +265,7 @@ def arrive_buyer(db_path: str | Path | None = None) -> LiveBuyerResult:
         if (
             stock <= 0
             and int(game["auto_order_enabled"]) == 1
+            and int(game["level"]) >= ORDER_MIN_LEVEL
             and chosen.cost > 0
             and _live_order_scope_matches(game, chosen)
         ):

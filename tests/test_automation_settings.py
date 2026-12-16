@@ -22,6 +22,8 @@ from app.services.day_cycle import start_next_day
 def demo_db(tmp_path: Path) -> Path:
     path = tmp_path / "automation.db"
     ensure_demo_seed(path)
+    with connection(path) as conn:
+        conn.execute("UPDATE game SET level = 2 WHERE id = 1")
     return path
 
 
@@ -75,6 +77,50 @@ def test_automation_page_renders_the_form_and_navigation(demo_db: Path) -> None:
         assert fragment in text
     assert 'href="/automation"' in text
     assert 'aria-current="page"' in text
+
+
+def test_auto_order_is_locked_until_level_two(demo_db: Path) -> None:
+    with connection(demo_db) as conn:
+        conn.execute("UPDATE game SET level = 1 WHERE id = 1")
+
+    application = create_app(demo_db)
+    with TestClient(application) as client:
+        page = client.get("/automation")
+        rejected = client.post(
+            "/automation",
+            data={
+                "order_enabled": "on",
+                "order_target_days": "2",
+                "promo_discount": "10",
+                "promo_trigger_days": "3",
+            },
+        )
+        promo_saved = client.post(
+            "/automation",
+            data={
+                "order_target_days": "2",
+                "promo_enabled": "on",
+                "promo_discount": "10",
+                "promo_trigger_days": "3",
+            },
+        )
+
+    assert page.status_code == 200
+    assert "Автозаказ откроется со 2 уровня" in page.text
+    assert "Со 2 уровня" in page.text
+    assert rejected.status_code == 400
+    assert "Автозаказ откроется со 2 уровня" in rejected.text
+    assert promo_saved.status_code == 200
+    assert "Настройки автоматизации сохранены" in promo_saved.text
+
+    with connection(demo_db) as conn:
+        game = fetch_one(
+            conn,
+            "SELECT auto_order_enabled, auto_promo_enabled FROM game WHERE id = 1",
+        )
+    assert game is not None
+    assert int(game["auto_order_enabled"]) == 0
+    assert int(game["auto_promo_enabled"]) == 1
 
 
 def test_save_updates_settings_writes_event_and_keeps_money(demo_db: Path) -> None:

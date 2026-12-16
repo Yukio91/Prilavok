@@ -16,6 +16,7 @@ from app.domain.demand import (
 
 UNLIMITED_STOCK = 10**9
 MAX_RULE_DAYS = 30.0
+ORDER_MIN_LEVEL = 2
 
 
 @dataclass(frozen=True)

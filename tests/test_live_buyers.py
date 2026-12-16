@@ -135,7 +135,8 @@ def test_auto_order_supplies_a_live_buyer_at_an_empty_shelf(
         conn.execute(
             """
             UPDATE game
-            SET auto_order_enabled = 1, auto_order_target_days = 2.0
+            SET auto_order_enabled = 1, auto_order_target_days = 2.0,
+                level = 2
             WHERE id = 1
             """
         )
@@ -186,6 +187,7 @@ def test_live_auto_supply_respects_order_scope(demo_db: Path) -> None:
             """
             UPDATE game
             SET auto_order_enabled = 1, auto_order_target_days = 2.0,
+                level = 2,
                 auto_order_product_id =
                     (SELECT id FROM products WHERE sku = 'WATER')
             WHERE id = 1
