@@ -43,4 +43,4 @@
 | T32 | feat/T32-state-transfer | 04c0c1a | ses_d84a01ee4ffeoyMcJUI4wxS8w5 | approved | APPROVE | 2026-12-16 |
 | T33 | feat/T33-first-screen | d5e1a27 | ses_d825b4947ffeHM7m5D7pO1pJPA | approved | APPROVE | 2026-12-16 |
 | T34 | feat/T34-level-gates | c718a4f | ses_d8207db2fffe9rocymHMg70lMs | approved | APPROVE | 2026-12-16 |
-| T35 | feat/T35-header-card | d1a85f2 | ses_d81d66b77ffe822aLurXYvh1y0 | pending | — | 2026-12-16 |
+| T35 | feat/T35-header-card | d1a85f2 | ses_d81b96ae4ffefkRZzzc1lMfrMp | pending | — | 2026-12-16 |
