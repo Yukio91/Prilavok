@@ -143,7 +143,8 @@ def test_dashboard_shows_fee_and_disables_unaffordable_option(
     application = create_app(demo_db)
     with TestClient(application) as client:
         page = client.get("/")
-    assert "С кассы спишется 400 ₽" in page.text
+    assert "400 ₽" in page.text
+    assert "Спишется с кассы" in page.text
 
     _set_cash(demo_db, day=5, cash=100)
     with TestClient(application) as client:

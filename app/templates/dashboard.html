@@ -77,6 +77,37 @@
   </aside>
 </section>
 
+{% if view.pending_event %}
+<section class="daily-event" aria-labelledby="daily-event-title">
+  <header class="daily-event-head">
+    <span class="card-kicker">Событие дня {{ view.pending_event.day }} · выберите вариант</span>
+    <strong id="daily-event-title">{{ view.pending_event.title }}</strong>
+    <p>{{ view.pending_event.detail }}</p>
+  </header>
+  <div class="daily-event-options">
+    {% for option in view.pending_event.options %}
+    <form method="post" action="/events/choose">
+      <input type="hidden" name="choice" value="{{ option.choice }}">
+      <button class="daily-event-choice" type="submit" {% if not option.affordable %}disabled{% endif %}>
+        <span class="daily-event-choice-top">
+          <strong>{{ option.title }}</strong>
+          {% if option.fee %}
+          <span class="daily-event-fee">{% if option.affordable %}{{ option.fee|money }} ₽{% else %}нет денег{% endif %}</span>
+          {% endif %}
+        </span>
+        <small>{{ option.detail }}</small>
+        {% if option.fee %}
+        <small class="daily-event-fee-note">
+          {% if option.affordable %}Спишется с кассы{% else %}Не хватает денег в кассе{% endif %}
+        </small>
+        {% endif %}
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if view.acceptance %}
 <details class="acceptance-drawer" id="acceptance-drawer">
   <summary>Проверка по ТЗ · {{ view.acceptance.done_count }}/{{ view.acceptance.total }}</summary>
@@ -135,28 +166,6 @@
   <form method="post" action="/game/restart">
     <button class="btn" type="submit">Начать заново</button>
   </form>
-</section>
-{% endif %}
-
-{% if view.pending_event %}
-<section class="action-banner is-neutral daily-event-banner" role="status">
-  <div class="action-banner-main">
-    <span class="action-kicker">Событие дня {{ view.pending_event.day }}</span>
-    <strong>{{ view.pending_event.title }}</strong>
-    <p>{{ view.pending_event.detail }}</p>
-    <div class="daily-event-options">
-      {% for option in view.pending_event.options %}
-      <form method="post" action="/events/choose">
-        <input type="hidden" name="choice" value="{{ option.choice }}">
-        <button class="daily-event-choice" type="submit" {% if not option.affordable %}disabled{% endif %}>
-          <strong>{{ option.title }}</strong>
-          <small>{{ option.detail }}</small>
-          {% if option.fee %}<small>{% if option.affordable %}С кассы спишется {{ option.fee|money }} ₽{% else %}Не хватает денег в кассе{% endif %}</small>{% endif %}
-        </button>
-      </form>
-      {% endfor %}
-    </div>
-  </div>
 </section>
 {% endif %}
 

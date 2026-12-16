@@ -44,3 +44,4 @@
 | T33 | feat/T33-first-screen | d5e1a27 | ses_d825b4947ffeHM7m5D7pO1pJPA | approved | APPROVE | 2026-12-16 |
 | T34 | feat/T34-level-gates | c718a4f | ses_d8207db2fffe9rocymHMg70lMs | approved | APPROVE | 2026-12-16 |
 | T35 | feat/T35-header-card | 216a1a9 | ses_d81b96ae4ffefkRZzzc1lMfrMp | approved | APPROVE | 2026-12-16 |
+| T36 | feat/T36-day-event | 87b334e | ses_d816185cdffeov8Yki1vC1AnYA | approved | APPROVE | 2026-12-16 |

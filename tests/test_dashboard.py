@@ -92,6 +92,11 @@ def test_dashboard_day_event_sits_above_live_trade(demo_db: Path) -> None:
 
     text = page.text
     assert "Событие дня 4" in text
+    assert "400 ₽" in text
+    assert "Спишется с кассы" in text
+    assert 'daily-event-banner' not in text
+    assert text.index('class="head-card"') < text.index("Событие дня 4")
+    assert text.index("Событие дня 4") < text.index('id="acceptance-drawer"')
     assert text.index("Событие дня 4") < text.index('id="live-panel"')
     assert text.index('id="live-panel"') < text.index('class="kpi-grid"')
 
