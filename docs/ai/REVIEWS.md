@@ -46,4 +46,4 @@
 | T35 | feat/T35-header-card | 216a1a9 | ses_d81b96ae4ffefkRZzzc1lMfrMp | approved | APPROVE | 2026-12-16 |
 | T36 | feat/T36-day-event | 87b334e | ses_d816185cdffeov8Yki1vC1AnYA | approved | APPROVE | 2026-12-16 |
 | T37 | feat/T37-live-hero | b6f66c4 | ses_d813a3b5effe4m6TJBxUtWUeU7 | approved | APPROVE | 2026-12-16 |
-| T38 | feat/T38-kpi-row | 82936eb | ses_d812a89ccffe9u7B1m02uwabJw | pending | — | 2026-12-16 |
+| T38 | feat/T38-kpi-row | 82936eb | ses_d812a89ccffe9u7B1m02uwabJw | approved | APPROVE | 2026-12-16 |
