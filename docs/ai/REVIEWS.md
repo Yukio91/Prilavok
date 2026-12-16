@@ -41,3 +41,4 @@
 | T30 | feat/T30-compact-dashboard | 4a62e9a | ses_d8f6a5412ffeY7AIHx38oCpzmY | approved | APPROVE | 2026-12-13 |
 | T31 | feat/T31-screenshots | 8a5716c | ses_d8f5af57affeRmJ2uyTpu0ghsh | approved | APPROVE | 2026-12-13 |
 | T32 | feat/T32-state-transfer | 04c0c1a | ses_d84a01ee4ffeoyMcJUI4wxS8w5 | approved | APPROVE | 2026-12-16 |
+| T33 | feat/T33-first-screen | 8bc31a0 | ses_d825b4947ffeHM7m5D7pO1pJPA | pending | — | 2026-12-16 |
