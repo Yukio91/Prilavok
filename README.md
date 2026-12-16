@@ -47,14 +47,14 @@
 ## Локальный запуск
 
 ```bash
-cd /mnt/q/Projects/__My/TestApps/Prilavok   # WSL; в Windows — папка проекта
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
+cd Prilavok                                  # каталог проекта
+python3 -m venv .venv
+source .venv/bin/activate                     # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt           # или requirements.txt без dev-инструментов
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Открыть <http://localhost:8000>. В Windows без WSL подойдут те же команды
-в PowerShell после установки Python 3.12.
+Открыть <http://localhost:8000>. Нужен Python 3.12; на 3.10+ команды те же.
 
 - База: `data/prilavok.db` (переопределяется `APP_DB_PATH`), состояние
   только в SQLite, переживает рестарт процесса.

@@ -51,3 +51,4 @@
 | T40 | feat/T40-tutorial-drawer | 62bb6e3 | ses_d810df508ffeTV6kKL9NznSBJt | approved | APPROVE | 2026-12-16 |
 | T41 | feat/T41-catalog-tag | 7c54d1c | ses_d80bfc22cffetTgmr5dW1nWgd1 | approved | APPROVE | 2026-12-16 |
 | T42 | feat/T42-pythonanywhere | f8a906e | ses_d80aaa985ffeH6eyyE6i0emcNe | approved | APPROVE | 2026-12-16 |
+| T43 | feat/T43-screenshots-readme | c00f168 | ses_d8086b6e3ffeuApS1AZZG6GcSA | approved | APPROVE | 2026-12-16 |
