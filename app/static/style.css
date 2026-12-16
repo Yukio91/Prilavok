@@ -1856,15 +1856,42 @@ li.is-done .acceptance-mark {
   margin: 0;
 }
 
-.daily-event-banner {
-  align-items: flex-start;
+.daily-event {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 16px 18px;
+  border: 1px solid #e3c9a4;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0, #fff6e6);
+  box-shadow: var(--shadow-soft);
+}
+
+.daily-event-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.daily-event-head strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.daily-event-head p {
+  max-width: 90ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .daily-event-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 12px;
 }
 
 .daily-event-options form {
@@ -1877,31 +1904,64 @@ li.is-done .acceptance-mark {
   height: 100%;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1px solid #dcc3a0;
+  border-radius: 15px;
   color: var(--ink);
   font-family: var(--font-body);
   text-align: left;
   cursor: pointer;
   background: #fffdf8;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
 }
 
-.daily-event-choice:hover {
+.daily-event-choice:hover:not(:disabled) {
   border-color: var(--green);
   background: var(--green-soft);
+  transform: translateY(-1px);
+}
+
+.daily-event-choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.daily-event-choice-top {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .daily-event-choice strong {
-  font-size: 13px;
+  font-size: 15px;
+}
+
+.daily-event-fee {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--green-dark);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--green-soft);
+}
+
+.daily-event-choice:disabled .daily-event-fee {
+  color: #8a5b4a;
+  background: #f6e4dc;
 }
 
 .daily-event-choice small {
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.daily-event-fee-note {
+  font-weight: 700;
 }
 
 .progress-buy {
