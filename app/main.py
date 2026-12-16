@@ -156,7 +156,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @application.get("/health", tags=["system"])
     def health() -> dict[str, str]:
-        """Liveness probe used by Render and local checks."""
+        """Liveness probe used by deployment and local checks."""
         return {"status": "ok"}
 
     def render_state_error(request: Request, _exc: Exception) -> HTMLResponse:

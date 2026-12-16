@@ -2,7 +2,7 @@
 
 «Прилавок» is a single-player shop simulator: from a street stall to a retail chain.
 Stack: Python 3.12, FastAPI, Jinja2, HTMX, SQLite without an ORM, one CSS file.
-Deployment: Render, free plan, native Python.
+Deployment: PythonAnywhere ASGI site (uvicorn on a Unix socket, SQLite on persistent disk).
 
 ## Roles
 
